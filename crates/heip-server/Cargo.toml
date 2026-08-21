@@ -1,0 +1,23 @@
+[package]
+name = "heip-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "REST service exposing HEIP's computation engine for headless/remote execution"
+
+[[bin]]
+name = "heip-server"
+path = "src/main.rs"
+
+[dependencies]
+heip-core = { path = "../heip-core" }
+heip-bench = { path = "../heip-bench" }
+heip-experiment = { path = "../heip-experiment" }
+heip-advisor = { path = "../heip-advisor" }
+heip-ppml = { path = "../heip-ppml" }
+heip-analysis = { path = "../heip-analysis" }
+tiny_http = "0.12"
+serde_json = "1"
+
+[build-dependencies]
+heip-build-common = { path = "../heip-build-common" }

@@ -1,0 +1,18 @@
+[package]
+name = "heip-experiment"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Declarative experiment runner for HEIP: parses .heip TOML files (parameters/dataset/operations/benchmarks/charts/logs/reports) and drives heip-bench to produce reports"
+
+[dependencies]
+heip-core = { path = "../heip-core" }
+heip-bench = { path = "../heip-bench" }
+heip-advisor = { path = "../heip-advisor" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+thiserror = "1"
+
+[build-dependencies]
+heip-build-common = { path = "../heip-build-common" }

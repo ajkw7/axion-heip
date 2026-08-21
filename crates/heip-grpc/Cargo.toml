@@ -1,0 +1,26 @@
+[package]
+name = "heip-grpc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A minimal real gRPC service for HEIP (Health + RunBenchmark), proving the toolchain works end to end rather than mirroring heip-server's full REST surface"
+
+[[bin]]
+name = "heip-grpc-server"
+path = "src/bin/server.rs"
+
+[dependencies]
+heip-core = { path = "../heip-core" }
+heip-bench = { path = "../heip-bench" }
+tonic = "0.12"
+prost = "0.13"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time"] }
+
+[build-dependencies]
+tonic-build = "0.12"
+protoc-bin-vendored = "3"
+heip-build-common = { path = "../heip-build-common" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+tokio-stream = { version = "0.1", features = ["net"] }

@@ -1,0 +1,15 @@
+[package]
+name = "heip-analysis"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Per-operation analysis engine for HEIP: tracks ciphertext level, depth, estimated CKKS precision/noise, op counts, and memory across a traced computation, and renders the trace as a graph"
+
+[dependencies]
+heip-core = { path = "../heip-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = "0.31"
+
+[build-dependencies]
+heip-build-common = { path = "../heip-build-common" }

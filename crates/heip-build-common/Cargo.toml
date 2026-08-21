@@ -1,0 +1,7 @@
+[package]
+name = "heip-build-common"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared build.rs helpers (OpenFHE root resolution, target/platform detection) for the HEIP crates"
+publish = false

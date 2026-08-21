@@ -1,0 +1,12 @@
+[package]
+name = "heip-advisor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Parameter recommendation engine for HEIP: given workload requirements, recommends and validates BFV/BGV/CKKS context parameters"
+
+[dependencies]
+heip-core = { path = "../heip-core" }
+
+[build-dependencies]
+heip-build-common = { path = "../heip-build-common" }

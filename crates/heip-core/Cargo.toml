@@ -1,0 +1,14 @@
+[package]
+name = "heip-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Safe, ergonomic homomorphic-encryption API layer for the Homomorphic Encryption Intelligence Platform"
+
+[dependencies]
+heip-ffi = { path = "../heip-ffi" }
+cxx = "1"
+thiserror = "1"
+
+[build-dependencies]
+heip-build-common = { path = "../heip-build-common" }

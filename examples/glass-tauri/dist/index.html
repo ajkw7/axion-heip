@@ -1,0 +1,45 @@
+<!doctype html>
+<html data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<title>Liquid Glass (Tauri)</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="backdrop"></div>
+
+  <main class="page">
+    <div class="row">
+      <h1>Liquid Glass</h1>
+      <button class="glass glass-button" id="backendBtn" disabled>Backend: checking…</button>
+      <button class="glass glass-button" id="themeBtn">🌙 Dark</button>
+    </div>
+
+    <div class="row materials" id="materialPicker">
+      <button class="glass glass-button" data-material="ultra-thin" data-select-material="ultra-thin">Ultra Thin</button>
+      <button class="glass glass-button" data-material="thin" data-select-material="thin">Thin</button>
+      <button class="glass glass-button selected" data-material="regular" data-select-material="regular">Regular</button>
+      <button class="glass glass-button" data-material="thick" data-select-material="thick">Thick</button>
+      <button class="glass glass-button" data-material="dark" data-select-material="dark">Dark</button>
+      <button class="glass glass-button" data-material="light" data-select-material="light">Light</button>
+    </div>
+
+    <div class="stage">
+      <div class="strip-track" id="stripTrack"></div>
+      <div class="stage-content">
+        <section class="glass preview-card" id="previewCard" data-material="regular">
+          <h2>Preview</h2>
+          <p class="sub">Real backdrop-filter — the strip behind this panel is animating continuously, and the blur updates live. A screenshot can't fake that.</p>
+          <p>Same six-preset system as the Slint prototype (ultra-thin → thick, plus forced dark/light), same alpha and blur numbers even — the difference here is `backdrop-filter` is a real GPU compositor blur of whatever's actually behind it, not a value baked into the fill color ahead of time.</p>
+        </section>
+        <aside class="glass side-panel" data-material="thick">
+          <h3>Fixed: Thick</h3>
+          <p class="sub">Higher opacity for dense content, independent of the picker on the left.</p>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+<script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+[package]
+name = "heip-correctness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Formal correctness layer for HEIP: property-based tests, randomized circuit/parameter generation, serialization round-trips, and a byte/structure-level fault-injection fuzzer"
+
+[dependencies]
+heip-core = { path = "../heip-core" }
+heip-compiler = { path = "../heip-compiler" }
+heip-advisor = { path = "../heip-advisor" }
+
+[dev-dependencies]
+proptest = "1"
+
+[build-dependencies]
+heip-build-common = { path = "../heip-build-common" }

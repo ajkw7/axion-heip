@@ -1,0 +1,28 @@
+[parameters]
+scheme = "ckks"
+preset = "balanced"
+vector_lens = [4, 8, 16]
+iterations = 3
+
+[dataset]
+num_features = 3
+hidden_size = 3
+num_samples = 10
+
+[operations]
+models = ["linear_regression", "logistic_regression"]
+
+[benchmarks]
+enabled = true
+
+[charts]
+enabled = true
+
+[logs]
+path = "experiment.log"
+
+[reports]
+json = "report.json"
+csv = "report.csv"
+sqlite = "report.sqlite"
+pdf = "report.pdf"

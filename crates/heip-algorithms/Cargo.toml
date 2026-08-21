@@ -1,0 +1,13 @@
+[package]
+name = "heip-algorithms"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A small library of reusable encrypted-statistics algorithms built on heip-core's primitives"
+
+[dependencies]
+heip-core = { path = "../heip-core" }
+heip-ppml = { path = "../heip-ppml" }
+
+[build-dependencies]
+heip-build-common = { path = "../heip-build-common" }

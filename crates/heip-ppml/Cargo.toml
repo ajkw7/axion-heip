@@ -1,0 +1,12 @@
+[package]
+name = "heip-ppml"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Privacy-preserving machine learning examples (encrypted inference) for the Homomorphic Encryption Intelligence Platform"
+
+[dependencies]
+heip-core = { path = "../heip-core" }
+
+[build-dependencies]
+heip-build-common = { path = "../heip-build-common" }

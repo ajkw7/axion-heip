@@ -1,0 +1,35 @@
+import { Glass, GlassMaterial } from "../glass.slint";
+import { GlassPanel } from "glass_panel.slint";
+
+// A GlassPanel with a conventional title/subtitle header, for the common
+// "labeled card" case — everything else about the material comes from
+// GlassPanel, which this only adds layout on top of.
+export component GlassCard inherits GlassPanel {
+    in property <string> title;
+    in property <string> subtitle;
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: 10px;
+
+        // `@children` can't appear inside a conditional element, so the
+        // optional header lives in its own nested layout instead of
+        // wrapping the whole VerticalLayout in `if title != "": ...`.
+        if root.title != "": VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: root.title;
+                font-size: 15px;
+                font-weight: 700;
+                color: Glass.dark-mode ? white : #14151a;
+            }
+            if root.subtitle != "": Text {
+                text: root.subtitle;
+                font-size: 12px;
+                color: Glass.dark-mode ? #ffffffa0 : #14151aa0;
+            }
+        }
+
+        @children
+    }
+}

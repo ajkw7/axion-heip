@@ -1,0 +1,229 @@
+/* The 12-14px gaps between adjacent glass cards show this backdrop raw
+   (unblurred, untinted) — each card's `backdrop-filter` only affects the
+   region directly behind that one element. In dark mode these blobs sit
+   against a near-black base and stay subtle enough that the seam is
+   barely visible; against light mode's near-white base the same alpha
+   values read as far more saturated, so the gap between two blurred+
+   saturated cards visibly jumps against it. Kept much lower in light mode
+   for that reason, not stylistic preference. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 12% 15%, rgba(var(--accent), var(--blob-1)), transparent 40%),
+    radial-gradient(circle at 85% 25%, rgba(56, 217, 201, var(--blob-2)), transparent 42%),
+    radial-gradient(circle at 50% 95%, rgba(255, 103, 103, var(--blob-3)), transparent 45%),
+    rgb(var(--base));
+}
+html[data-theme="dark"] { --blob-1: 0.16; --blob-2: 0.10; --blob-3: 0.08; }
+html[data-theme="light"] { --blob-1: 0.05; --blob-2: 0.035; --blob-3: 0.025; }
+
+.app {
+  position: relative;
+  z-index: 1;
+  height: 100vh;
+  padding: clamp(10px, 2vh, 16px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.2vh, 10px);
+}
+
+.row { display: flex; align-items: center; gap: 10px; }
+.row.wrap { flex-wrap: wrap; }
+.grow { flex: 1; }
+.spacer { flex: 1; }
+.dim { color: rgba(var(--ink), 0.62); font-size: 12.5px; line-height: 1.5; margin: 0; }
+
+/* Vector A / B side by side instead of stacked — the Workspace tab needs
+   to fit its 4 cards without an internal scrollbar (see the comment on
+   .tab-panel below), and two inputs side by side use the window's width
+   instead of piling up height. */
+.vector-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.vector-col .dim { margin-top: 5px; }
+.col-label { font-size: 11px; font-weight: 700; color: rgba(var(--ink), 0.5); margin-bottom: 5px; }
+
+h1 { font-size: 21px; font-weight: 800; margin: 0; }
+.subtitle { font-size: 12px; color: rgba(var(--ink), 0.6); margin: 2px 0 0; }
+p { margin: 0; }
+
+.section-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgba(var(--ink), 0.55);
+  margin-bottom: clamp(4px, 1vh, 8px);
+}
+
+/* --- Header --------------------------------------------------------- */
+
+.header { flex: none; }
+.header .titles { flex: 1; }
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px;
+  flex: none;
+}
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4a4f61;
+  transition: background 200ms ease, box-shadow 200ms ease;
+}
+.status-dot.active { background: #38d9c9; box-shadow: 0 0 8px rgba(56, 217, 201, 0.7); }
+.status-pill span { font-size: 12px; font-weight: 600; color: rgba(var(--ink), 0.7); }
+
+.busy-dots { display: inline-flex; gap: 4px; }
+.busy-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgb(var(--accent));
+  display: inline-block;
+  animation: busy-pulse 1.05s ease-in-out infinite;
+}
+.busy-dots i:nth-child(2) { animation-delay: 0.15s; }
+.busy-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes busy-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+/* --- Tab bar ---------------------------------------------------------- */
+
+.tabs {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 26px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(var(--ink), 0.08);
+}
+.tab {
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(var(--ink), 0.55);
+  cursor: pointer;
+  padding: 4px 0;
+  transition: color 140ms ease;
+}
+.tab:hover { color: rgba(var(--ink), 0.85); }
+.tab.active { color: rgb(var(--ink)); font-weight: 700; }
+.tab-underline {
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgb(var(--accent));
+  transition: transform 220ms cubic-bezier(0.3, 0.1, 0.2, 1), width 220ms cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+
+/* --- Tab content -------------------------------------------------------- */
+
+.tab-content { position: relative; flex: 1; min-height: 0; }
+.tab-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, 1vh, 8px);
+  /* No overflow fallback: Workspace is down to 3 cards (Compute and
+     Benchmark merged into one — they were each a single row, so splitting
+     them wasted a full card's padding/border/shadow on nothing), and
+     every fixed-size piece of this page (app padding/gaps, card padding,
+     section-label spacing, .log-card) shrinks via clamp() as the window
+     gets shorter. minWidth/minHeight in tauri.conf.json is the actual
+     floor below which content can't reasonably shrink further — not a
+     scrollbar standing in for a size that doesn't really fit.
+     Overflow is a bug to fix here, not a state to design for. */
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition: opacity 180ms ease, transform 180ms ease;
+  pointer-events: none;
+}
+.tab-panel.active { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
+
+.card { padding: clamp(8px, 1.6vh, 13px) 16px; flex: none; }
+.card.grow { flex: 1; overflow-y: auto; }
+
+/* --- Execution log ------------------------------------------------------ */
+
+/* Was a rigid 172px — the actual root cause of the resize bug (see the
+   comment on .tab-panel above). clamp() lets it give up space first as
+   the window shrinks, down to a floor that still fits a couple of log
+   lines, instead of forcing the Workspace tab to absorb the entire
+   deficit on its own. */
+.log-card { flex: none; height: clamp(90px, 18vh, 172px); display: flex; flex-direction: column; padding: 12px; }
+.log-scroll { flex: 1; overflow-y: auto; margin-top: 6px; }
+.log-list { display: flex; flex-direction: column; gap: 2px; }
+
+.log-row {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+  opacity: 0;
+  transform: translateY(3px);
+  animation: log-in 220ms ease forwards;
+}
+@keyframes log-in { to { opacity: 1; transform: none; } }
+.log-row .bar { width: 3px; border-radius: 1.5px; flex: none; align-self: stretch; }
+.log-row .text { font-size: 11.5px; line-height: 1.5; font-family: "SF Mono", "Cascadia Code", Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.log-row.level-info .bar { background: rgba(var(--ink), 0.25); }
+.log-row.level-info .text { color: rgba(var(--ink), 0.7); }
+.log-row.level-ok .bar { background: #38d9c9; }
+.log-row.level-ok .text { color: rgba(var(--ink), 0.85); }
+.log-row.level-error .bar { background: #ff6767; }
+.log-row.level-error .text { color: #ff8f8f; }
+.log-row.level-section .bar { background: rgb(var(--accent)); }
+.log-row.level-section .text { color: rgb(var(--ink)); font-weight: 700; }
+
+/* --- Command palette ----------------------------------------------------- */
+
+/* `:not([hidden])` — an unconditional `display: flex` here is an author
+   style that always beats the browser's default `[hidden] { display:
+   none }` UA-stylesheet rule regardless of the `hidden` attribute (author
+   origin wins over user-agent origin before specificity is even
+   compared), so toggling `.hidden` in JS would set the attribute but
+   never actually hide the element once it had been shown once. */
+.palette-overlay:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  padding-top: 90px;
+  animation: fade-in 140ms ease;
+}
+@keyframes fade-in { from { opacity: 0; } }
+.palette { width: 480px; height: 380px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.palette-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.palette-item {
+  height: 32px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  font-size: 12.5px;
+  color: rgb(var(--ink));
+  border-radius: 8px;
+  cursor: pointer;
+}
+.palette-item:hover, .palette-item.highlighted { background: rgba(var(--ink), 0.08); }
+.palette-empty { color: rgba(var(--ink), 0.5); font-size: 12px; padding: 8px 10px; }
+
+/* --- Scrollbars ----------------------------------------------------------- */
+
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(var(--ink), 0.18); border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(var(--ink), 0.3); }

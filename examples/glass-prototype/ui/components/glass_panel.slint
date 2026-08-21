@@ -1,0 +1,35 @@
+import { Glass, GlassMaterial, GlassStyle } from "../glass.slint";
+
+// The base glass surface every other glass component builds on. A plain
+// container — instantiate it directly for a freeform translucent panel,
+// or add children at the use site the way any Rectangle-based component
+// accepts them.
+export component GlassPanel inherits Rectangle {
+    in property <GlassMaterial> material: GlassMaterial.regular;
+    property <GlassStyle> resolved: Glass.style(material);
+
+    // Default radius comes from the material preset but stays overridable
+    // per-instance (e.g. 0px for an edge-to-edge sidebar panel).
+    in property <length> radius: resolved.radius;
+
+    border-radius: radius;
+    border-width: 1px;
+    border-color: resolved.border;
+    drop-shadow-color: resolved.shadow-color;
+    drop-shadow-blur: resolved.shadow-blur;
+    drop-shadow-offset-y: resolved.shadow-y;
+
+    // Specular sheen baked directly into the fill as one gradient (not a
+    // second overlaid Rectangle): a separate overlay leaves a visible seam
+    // where its own gradient hits alpha 0 — especially under software
+    // rasterization — and needs its own corner-radius match to avoid
+    // poking out past the curve. A single gradient sidesteps both and
+    // follows border-radius for free since it's the same shape.
+    background: @linear-gradient(180deg,
+        resolved.fill.brighter(resolved.highlight) 0%,
+        resolved.fill 70%);
+
+    animate background { duration: 200ms; easing: ease-out; }
+    animate border-color { duration: 200ms; easing: ease-out; }
+    animate drop-shadow-color { duration: 200ms; easing: ease-out; }
+}

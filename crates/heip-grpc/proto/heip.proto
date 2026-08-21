@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package heip;
+
+// Deliberately a small slice of the REST API's surface (see
+// heip-server), not full parity: this exists to prove gRPC works end to
+// end over this project's real toolchain (protoc-bin-vendored supplies
+// protoc without needing a system install/sudo), not to duplicate every
+// REST route a second time.
+service HeipService {
+  rpc Health(HealthRequest) returns (HealthResponse);
+  rpc RunBenchmark(RunBenchmarkRequest) returns (RunBenchmarkResponse);
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+}
+
+message RunBenchmarkRequest {
+  string scheme = 1;
+  string preset = 2;
+  uint64 vector_len = 3;
+  uint32 iterations = 4;
+}
+
+message RunBenchmarkResponse {
+  string scheme = 1;
+  string preset = 2;
+  uint64 vector_len = 3;
+  uint64 encrypt_time_ns = 4;
+  uint64 mul_time_ns = 5;
+  uint64 ciphertext_size_bytes = 6;
+  uint32 ring_dimension = 7;
+  uint32 security_bits = 8;
+}

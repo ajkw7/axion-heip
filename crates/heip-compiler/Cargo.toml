@@ -1,0 +1,13 @@
+[package]
+name = "heip-compiler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HE compiler for HEIP: compiles arithmetic expressions to an optimized, backend-independent HE circuit (HEIR), analyzes required parameters, and executes on the OpenFHE backend"
+
+[dependencies]
+heip-core = { path = "../heip-core" }
+heip-advisor = { path = "../heip-advisor" }
+
+[build-dependencies]
+heip-build-common = { path = "../heip-build-common" }

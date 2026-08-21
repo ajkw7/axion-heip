@@ -1,0 +1,29 @@
+//! A deliberately misbehaving plugin fixture, used only by
+//! `tests/sandboxing.rs` to prove `heip-plugin`'s host actually contains
+//! failures rather than just being asserted to. Reads one line of JSON
+//! from stdin (`{"action": "..."}`) and does exactly what's asked.
+
+use std::io::BufRead;
+
+fn main() {
+    let mut line = String::new();
+    std::io::stdin().lock().read_line(&mut line).ok();
+    let request: serde_json::Value = serde_json::from_str(line.trim()).unwrap_or(serde_json::json!({}));
+    let action = request["action"].as_str().unwrap_or("echo");
+
+    match action {
+        "panic" => panic!("this plugin deliberately panics"),
+        "hang" => loop {
+            std::thread::sleep(std::time::Duration::from_secs(3600));
+        },
+        "exit_nonzero" => std::process::exit(7),
+        "burn_cpu" => loop {
+            // Deliberately spin to test the CPU-time rlimit — an
+            // infinite tight loop, not a sleep.
+            std::hint::black_box(1 + 1);
+        },
+        _ => {
+            println!("{}", serde_json::json!({ "result": "ok", "echoed": request }));
+        }
+    }
+}

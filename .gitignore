@@ -1,0 +1,8 @@
+/target/
+/.cargo/config.toml
+/report.csv
+/report.json
+/report.pdf
+/report.sqlite
+/experiment.log
+/nul

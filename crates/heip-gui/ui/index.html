@@ -1,0 +1,152 @@
+<!doctype html>
+<html data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<title>HEIP — Homomorphic Encryption Intelligence Platform</title>
+<link rel="stylesheet" href="glass.css" />
+<link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <div class="backdrop"></div>
+
+  <div class="app">
+    <header class="row header">
+      <div class="titles">
+        <h1>Homomorphic Encryption Intelligence Platform</h1>
+        <p class="subtitle">CKKS — approximate arithmetic over real-valued vectors</p>
+      </div>
+      <div class="status-pill glass" data-material="thin">
+        <span class="status-dot active" id="statusDot"></span>
+        <span id="statusText">Ready</span>
+        <span class="busy-dots" id="busyDots" hidden><i></i><i></i><i></i></span>
+      </div>
+      <button class="btn glass" data-material="thin" id="themeBtn">🌙 Dark</button>
+      <button class="btn glass" data-material="thin" id="paletteBtn">⌘ Commands (Ctrl+K)</button>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="0">Workspace</button>
+      <button class="tab" data-tab="1">PPML Demos</button>
+      <button class="tab" data-tab="2">Pipeline Builder</button>
+      <div class="tab-underline" id="tabUnderline"></div>
+    </nav>
+
+    <main class="tab-content">
+      <!-- Context, encryption, arithmetic, and benchmark all read/write
+           the same context + vectors, so they live on one page in
+           dependency order (1-5) instead of behind separate tabs that
+           would hide the fact that step 3 needs step 1 first. PPML Demos
+           and Pipeline Builder stay on their own tabs because both build
+           a fresh, independent context per run — nothing here to chain. -->
+      <section class="tab-panel active" data-panel="0">
+        <div class="card glass" data-material="regular">
+          <div class="section-label">1 · PARAMETERS &amp; CONTEXT</div>
+          <div class="row wrap">
+            <button class="chip glass" data-preset="FastDemo">FastDemo</button>
+            <button class="chip glass selected" data-preset="Balanced">Balanced</button>
+            <button class="chip glass" data-preset="DeepCircuit">DeepCircuit</button>
+            <button class="chip glass" data-preset="HighSecurity">HighSecurity</button>
+            <div class="spacer"></div>
+            <button class="btn glass primary" id="createContextBtn">Create Context</button>
+          </div>
+          <p class="dim" id="contextInfo" style="margin-top:10px">No context yet. Pick a preset and click &quot;Create Context&quot;.</p>
+        </div>
+        <div class="card glass" data-material="regular">
+          <div class="section-label">2 · ENCRYPT VECTORS</div>
+          <div class="vector-grid">
+            <div class="vector-col">
+              <div class="col-label">Vector A</div>
+              <div class="row">
+                <input class="text-input grow" id="vectorA" value="1.0, 2.0, 3.0, 4.0" />
+                <button class="btn glass" id="encryptABtn" disabled>Encrypt</button>
+              </div>
+              <p class="dim" id="ctAInfo">(not encrypted)</p>
+            </div>
+            <div class="vector-col">
+              <div class="col-label">Vector B</div>
+              <div class="row">
+                <input class="text-input grow" id="vectorB" value="5.0, 6.0, 7.0, 8.0" />
+                <button class="btn glass" id="encryptBBtn" disabled>Encrypt</button>
+              </div>
+              <p class="dim" id="ctBInfo">(not encrypted)</p>
+            </div>
+          </div>
+        </div>
+        <div class="card glass grow" data-material="regular">
+          <div class="section-label">3 · COMPUTE &amp; BENCHMARK</div>
+          <div class="row">
+            <button class="btn glass" id="opAddBtn" disabled>Add</button>
+            <button class="btn glass" id="opMulBtn" disabled>Multiply</button>
+            <button class="btn glass" id="opDotBtn" disabled>Dot Product</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <p class="dim grow">Times add / mul / dot_product on the vectors above vs. plaintext and checks correctness.</p>
+            <button class="btn glass" id="runBenchmarkBtn" disabled>Run Benchmark Suite</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" data-panel="1">
+        <div class="card glass grow" data-material="regular" style="display:flex;flex-direction:column;gap:14px">
+          <p class="dim">Each demo below builds its own fresh context and runs independently — no need to create a context above first.</p>
+          <div class="row">
+            <p class="dim grow">Linear regression: a &quot;server&quot; holding a plaintext model predicts on an encrypted feature vector it never sees in the clear.</p>
+            <button class="btn glass" id="runPpmlLinearBtn">Run Linear Demo</button>
+          </div>
+          <div class="row">
+            <p class="dim grow">Logistic regression: same split, but sigmoid is a degree-3 polynomial approximation (HE has no native exp/division) — compared here against the true sigmoid.</p>
+            <button class="btn glass" id="runPpmlLogisticBtn">Run Logistic Demo</button>
+          </div>
+          <div class="row">
+            <p class="dim grow">2-layer neural net (dense → sigmoid → dense): chains encrypted layers, combining each neuron's ciphertext by scalar multiplication since the weights are plaintext.</p>
+            <button class="btn glass" id="runPpmlNnBtn">Run Neural Net Demo</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" data-panel="2">
+        <div class="card glass" data-material="regular">
+          <div class="section-label">PALETTE — click to append to the pipeline below</div>
+          <p class="dim">A linear op sequence, not a free-form drag-and-drop canvas: each click appends one op to a fresh CKKS pipeline, run start-to-finish on encrypt(0.1, 0.2, 0.3, 0.4). Every op decrypts and compares against an exact plaintext simulation, so you see real measured error at each step, not just a diagram.</p>
+          <div class="row" style="margin-top:10px">
+            <button class="btn glass" data-op="mul_self">+ Multiply (self)</button>
+            <button class="btn glass" data-op="rotate1">+ Rotate</button>
+            <button class="btn glass" data-op="add_self">+ Add (self)</button>
+            <div class="spacer"></div>
+            <button class="btn glass" id="pipelineClearBtn" disabled>Clear</button>
+          </div>
+        </div>
+        <div class="card glass" data-material="regular">
+          <div class="section-label" id="pipelineLabel">PIPELINE (encrypt → …)</div>
+          <div class="row wrap" id="pipelineChips">
+            <span class="dim" id="pipelineEmpty">(empty — add ops from the palette above)</span>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <div class="spacer"></div>
+            <button class="btn glass primary" id="runPipelineBtn" disabled>Run Pipeline</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="card glass log-card" data-material="thin">
+      <div class="row">
+        <div class="section-label grow" style="margin-bottom:0">EXECUTION LOG</div>
+        <button class="btn glass" id="clearLogBtn">Clear</button>
+      </div>
+      <div class="log-scroll" id="logScroll">
+        <div class="log-list" id="logList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="palette-overlay" id="paletteOverlay" hidden>
+    <div class="palette glass" data-material="thick">
+      <input class="text-input" id="paletteInput" placeholder="Type a command… (Esc to close)" />
+      <div class="palette-list" id="paletteList"></div>
+    </div>
+  </div>
+
+<script src="app.js"></script>
+</body>
+</html>

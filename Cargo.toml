@@ -1,0 +1,45 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/heip-build-common",
+    "crates/heip-ffi",
+    "crates/heip-seal-ffi",
+    "crates/heip-backend",
+    "crates/heip-core",
+    "crates/heip-ppml",
+    "crates/heip-bench",
+    "crates/heip-analysis",
+    "crates/heip-experiment",
+    "crates/heip-advisor",
+    "crates/heip-server",
+    "crates/heip-algorithms",
+    "crates/heip-compiler",
+    "crates/heip-correctness",
+    "crates/heip-grpc",
+    "crates/heip-secure",
+    "crates/heip-plugin",
+    "crates/heip-cli",
+    "crates/heip-gui",
+    "examples/glass-prototype",
+    "examples/glass-tauri/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[profile.dev]
+# Incremental compilation persists a dep-graph cache across builds; if a
+# build is interrupted mid-write (OOM kill, VM/host suspend, killed
+# process), the cache is left corrupted and every crate touched emits a
+# "could not load dep-graph ... memory map must have a non-zero length"
+# warning on the next build. Disabling incremental removes that cache
+# entirely, so the warning class can't occur on any platform regardless of
+# memory pressure — at the cost of slightly slower rebuilds.
+incremental = false
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = true
