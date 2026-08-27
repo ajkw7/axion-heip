@@ -1,5 +1,6 @@
 /target/
 /.cargo/config.toml
+/installer/dist/
 /report.csv
 /report.json
 /report.pdf

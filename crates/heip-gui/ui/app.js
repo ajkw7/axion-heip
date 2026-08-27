@@ -55,11 +55,30 @@ el("clearLogBtn").addEventListener("click", () => { el("logList").innerHTML = ""
 
 // --- Busy / button state -----------------------------------------------------
 
-function setBusy(v) {
+// Shows the busy state on the button that was actually clicked, not off
+// in a header status pill disconnected from whatever's running - restores
+// its original label once done. Reuses the same pulsing-dots animation
+// that used to live in the header, just relocated onto the button itself.
+// Stays disabled like every other button during busy (see updateButtonStates)
+// but keeps full opacity via .busy:disabled in app.css, so it still reads
+// clearly instead of dimming along with the ones that are just blocked.
+function setButtonBusy(btnId, v) {
+  if (!btnId) return;
+  const btn = el(btnId);
+  if (v) {
+    btn.dataset.label = btn.textContent;
+    btn.classList.add("busy");
+    btn.innerHTML = `Working<span class="busy-dots"><i></i><i></i><i></i></span>`;
+  } else if (btn.dataset.label !== undefined) {
+    btn.textContent = btn.dataset.label;
+    delete btn.dataset.label;
+    btn.classList.remove("busy");
+  }
+}
+
+function setBusy(v, btnId) {
   busy = v;
-  el("statusDot").classList.toggle("active", !busy);
-  el("statusText").textContent = busy ? "Working…" : "Ready";
-  el("busyDots").hidden = !busy;
+  setButtonBusy(btnId, v);
   updateButtonStates();
 }
 
@@ -94,15 +113,15 @@ function updateButtonStates() {
   setBtn("pipelineClearBtn", busy || pipelineOps.length === 0, pipelineReason);
 }
 
-async function run(commandName, args) {
-  setBusy(true);
+async function run(commandName, args, btnId) {
+  setBusy(true, btnId);
   try {
     const result = await invoke(commandName, args);
     applyResult(result);
   } catch (e) {
     pushLogLines([`[error] ${e}`]);
   } finally {
-    setBusy(false);
+    setBusy(false, btnId);
   }
 }
 
@@ -153,16 +172,16 @@ document.querySelectorAll(".chip[data-preset]").forEach((chip) => {
   });
 });
 
-function doCreateContext() { run("create_context", { preset: selectedPreset }); }
+function doCreateContext() { run("create_context", { preset: selectedPreset }, "createContextBtn"); }
 el("createContextBtn").addEventListener("click", doCreateContext);
 
 // --- Encrypted arithmetic tab ---------------------------------------------
 
-function doEncryptA() { run("encrypt_a", { vector: el("vectorA").value }); }
-function doEncryptB() { run("encrypt_b", { vector: el("vectorB").value }); }
-function doOpAdd() { run("op_add"); }
-function doOpMul() { run("op_mul"); }
-function doOpDot() { run("op_dot"); }
+function doEncryptA() { run("encrypt_a", { vector: el("vectorA").value }, "encryptABtn"); }
+function doEncryptB() { run("encrypt_b", { vector: el("vectorB").value }, "encryptBBtn"); }
+function doOpAdd() { run("op_add", undefined, "opAddBtn"); }
+function doOpMul() { run("op_mul", undefined, "opMulBtn"); }
+function doOpDot() { run("op_dot", undefined, "opDotBtn"); }
 el("encryptABtn").addEventListener("click", doEncryptA);
 el("encryptBBtn").addEventListener("click", doEncryptB);
 el("opAddBtn").addEventListener("click", doOpAdd);
@@ -171,10 +190,10 @@ el("opDotBtn").addEventListener("click", doOpDot);
 
 // --- Benchmark & PPML tab ------------------------------------------------
 
-function doRunBenchmark() { run("run_benchmark", { vectorA: el("vectorA").value, vectorB: el("vectorB").value }); }
-function doPpmlLinear() { run("run_ppml_linear"); }
-function doPpmlLogistic() { run("run_ppml_logistic"); }
-function doPpmlNn() { run("run_ppml_nn"); }
+function doRunBenchmark() { run("run_benchmark", { vectorA: el("vectorA").value, vectorB: el("vectorB").value }, "runBenchmarkBtn"); }
+function doPpmlLinear() { run("run_ppml_linear", undefined, "runPpmlLinearBtn"); }
+function doPpmlLogistic() { run("run_ppml_logistic", undefined, "runPpmlLogisticBtn"); }
+function doPpmlNn() { run("run_ppml_nn", undefined, "runPpmlNnBtn"); }
 el("runBenchmarkBtn").addEventListener("click", doRunBenchmark);
 el("runPpmlLinearBtn").addEventListener("click", doPpmlLinear);
 el("runPpmlLogisticBtn").addEventListener("click", doPpmlLogistic);
@@ -218,7 +237,7 @@ document.querySelectorAll(".btn[data-op]").forEach((btn) => {
   });
 });
 function doPipelineClear() { pipelineOps = []; renderPipeline(); }
-function doRunPipeline() { run("run_pipeline", { ops: pipelineOps }); }
+function doRunPipeline() { run("run_pipeline", { ops: pipelineOps }, "runPipelineBtn"); }
 el("pipelineClearBtn").addEventListener("click", doPipelineClear);
 el("runPipelineBtn").addEventListener("click", doRunPipeline);
 

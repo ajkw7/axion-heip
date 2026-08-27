@@ -1,5 +1,5 @@
-//! Time-travel experiment debugging: `heip analyze --save-trace` already
-//! records every field a "scrub through past operations" view needs
+//! Time-travel experiment debugging: [`crate::Tracer`]'s saved trace
+//! already records every field a "scrub through past operations" view needs
 //! (level, size, memory, duration, timestamp, estimated precision/noise)
 //! — this module is the scrubber over that already-recorded `Trace`, not
 //! a new recording mechanism. Real, replayable: load the same JSON file

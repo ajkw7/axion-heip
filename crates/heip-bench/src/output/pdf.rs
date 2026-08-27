@@ -95,13 +95,13 @@ fn report_lines(report: &BenchReport) -> Vec<String> {
         "Security assumptions: security_bits reflects OpenFHE's own RLWE hardness estimate for the \
          chosen ring dimension/modulus chain (IND-CPA). CKKS results are approximate by design; BFV/BGV \
          are exact. This report does not model implementation-level or side-channel security — see \
-         `heip security-lab` / `heip side-channel-lab` for that.".to_string(),
+         `heip_advisor::security_lab` / `heip_analysis::side_channel` for that.".to_string(),
     );
     lines.push(
         "Statistical methodology: each row is a MEAN over `iterations` repeated runs, not a full \
          distribution — no percentiles, confidence intervals, or outlier detection are computed here. \
-         For that, re-run the specific scheme/preset/vector_len with `heip bench-stats`, which reports \
-         mean/median/stddev/p95/95%-CI/outlier count from many independent trials.".to_string(),
+         For that, re-run the specific scheme/preset/vector_len via `heip_bench::stats::run_op_stats`, \
+         which reports mean/median/stddev/p95/95%-CI/outlier count from many independent trials.".to_string(),
     );
     lines.push(String::new());
 

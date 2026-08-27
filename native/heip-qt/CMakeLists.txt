@@ -87,9 +87,9 @@ target_link_libraries(heip-qt-inspector PRIVATE
 
 if(UNIX AND NOT APPLE)
     # OpenFHE's .so files carry no rpath of their own (see the same note
-    # in crates/heip-cli/build.rs) and have inter-dependencies (pke needs
-    # binfhe), so use DT_RPATH (old-style, transitively inherited) rather
-    # than the default DT_RUNPATH (direct-dependents-only).
+    # in crates/heip-server/build.rs) and have inter-dependencies (pke
+    # needs binfhe), so use DT_RPATH (old-style, transitively inherited)
+    # rather than the default DT_RUNPATH (direct-dependents-only).
     target_link_options(heip-qt-inspector PRIVATE
         "-Wl,--disable-new-dtags,-rpath,${OpenFHE_LIBDIR}"
     )

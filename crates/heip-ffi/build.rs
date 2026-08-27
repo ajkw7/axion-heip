@@ -74,8 +74,8 @@ fn main() {
     if !msvc {
         println!("cargo:rustc-link-lib=dylib=gomp");
     }
-    // rpath likewise only applies to bin-producing crates; the final
-    // binary crate (heip-cli) sets it in its own build.rs. Windows has no
+    // rpath likewise only applies to bin-producing crates; each binary
+    // crate (e.g. heip-server) sets it in its own build.rs. Windows has no
     // rpath equivalent (see heip-build-common) so that step is skipped
     // there entirely.
 

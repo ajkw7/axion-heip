@@ -1,6 +1,7 @@
-//! Bootstrapping laboratory: runs the same mul/rotate/add/mul sequence
-//! `heip analyze --bootstrap` uses to reach the edge of this small demo
-//! context's usable depth, then bootstraps and measures latency, memory
+//! Bootstrapping laboratory: runs the same mul/rotate/add/mul sequence a
+//! [`crate::Tracer`] traced through `Tracer::bootstrap` would use to reach
+//! the edge of this small demo context's usable depth, then bootstraps and
+//! measures latency, memory
 //! delta, precision after, throughput, and how much depth was actually
 //! restored — real, measured numbers against the working bootstrap recipe
 //! in `heip_core::Context::new_ckks_bootstrap`.
@@ -44,8 +45,8 @@ pub fn run() -> Result<BootstrapLabReport> {
     let slots = (ring_dimension / 2) as usize;
     let mult_depth = ctx.mult_depth();
 
-    // Same mul -> rotate -> add -> mul sequence `heip analyze --bootstrap`
-    // uses to reach the edge of this recipe's usable depth.
+    // Same mul -> rotate -> add -> mul sequence `Tracer::bootstrap` traces
+    // to reach the edge of this recipe's usable depth.
     let values: Vec<f64> = (0..slots).map(|i| (i as f64 + 1.0) * 0.1).collect();
     let ct1 = ctx.encrypt_real(&values)?;
     let ct2 = ctx.mul(&ct1, &ct1)?;
