@@ -5,19 +5,36 @@
    barely visible; against light mode's near-white base the same alpha
    values read as far more saturated, so the gap between two blurred+
    saturated cards visibly jumps against it. Kept much lower in light mode
-   for that reason, not stylistic preference. */
+   for that reason, not stylistic preference.
+
+   One hue (--accent), not three different ones - the earlier purple/teal/
+   red mix read as scattered colored lights behind the glass instead of a
+   single soft ambient glow. Same three blob positions for depth/parallax,
+   just all drawing from the same purple.
+
+   Small and concentrated (transparent by ~20%), not huge soft washes
+   (the original spread to transparent at 40-45%, covering most of the
+   viewport): blurring an already-smooth, gradual gradient barely changes
+   it, so a card's backdrop-filter had almost nothing visible to distort
+   and just looked like a flat tinted panel. A tighter blob has an actual
+   edge for the blur to diffuse into a soft glow - that diffusion *is*
+   the glass effect. */
 .backdrop {
   position: fixed;
   inset: 0;
   z-index: 0;
   background:
-    radial-gradient(circle at 12% 15%, rgba(var(--accent), var(--blob-1)), transparent 40%),
-    radial-gradient(circle at 85% 25%, rgba(56, 217, 201, var(--blob-2)), transparent 42%),
-    radial-gradient(circle at 50% 95%, rgba(255, 103, 103, var(--blob-3)), transparent 45%),
+    radial-gradient(circle at 14% 18%, rgba(var(--accent), var(--blob-1)), transparent 20%),
+    radial-gradient(circle at 86% 14%, rgba(var(--accent), var(--blob-2)), transparent 18%),
+    radial-gradient(circle at 50% 96%, rgba(var(--accent), var(--blob-3)), transparent 24%),
     rgb(var(--base));
 }
-html[data-theme="dark"] { --blob-1: 0.16; --blob-2: 0.10; --blob-3: 0.08; }
-html[data-theme="light"] { --blob-1: 0.05; --blob-2: 0.035; --blob-3: 0.025; }
+/* Kept small/concentrated (see above - that's what gives backdrop-filter
+   blur something to actually diffuse), but opacity pulled back well
+   below even the original values: at 0.34/0.26/0.20 the tighter shape
+   made them read as obvious glowing dots rather than an ambient tint. */
+html[data-theme="dark"] { --blob-1: 0.12; --blob-2: 0.09; --blob-3: 0.07; }
+html[data-theme="light"] { --blob-1: 0.045; --blob-2: 0.035; --blob-3: 0.025; }
 
 .app {
   position: relative;
@@ -60,23 +77,28 @@ p { margin: 0; }
 .header { flex: none; }
 .header .titles { flex: 1; }
 
-.status-pill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 14px;
-  flex: none;
+/* Busy state now shows on the button that was actually clicked (see
+   setButtonBusy in app.js) instead of a single indicator off in the
+   header disconnected from whatever's actually running. .busy stays
+   accent-colored at full opacity while disabled (overriding the new
+   grey-when-disabled rule in glass.css) so the pulsing dots stay legible -
+   every *other* button goes neutral grey via the plain .btn:disabled rule
+   instead, which is exactly the distinction that matters: this one's
+   working, those are just blocked until it's done. */
+.btn.busy:disabled { opacity: 1; color: rgb(var(--accent)); }
+/* .primary buttons (Create Context, Run Pipeline) go busy too - without
+   this they'd pick up glass.css's grey disabled fill instead of staying
+   filled-purple, since .btn.primary:disabled and .btn.busy:disabled tie
+   on specificity. */
+.btn.primary.busy:disabled { background: rgb(var(--accent)); color: #fff; box-shadow: 0 6px 18px rgba(var(--accent), 0.4); }
+/* The dots alone are easy to miss - the whole button breathes too, so
+   "something is actively happening here" reads at a glance, not just on
+   close inspection of three 5px dots. */
+.btn.busy { animation: btn-busy-glow 1.6s ease-in-out infinite; }
+@keyframes btn-busy-glow {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.25); }
 }
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #4a4f61;
-  transition: background 200ms ease, box-shadow 200ms ease;
-}
-.status-dot.active { background: #38d9c9; box-shadow: 0 0 8px rgba(56, 217, 201, 0.7); }
-.status-pill span { font-size: 12px; font-weight: 600; color: rgba(var(--ink), 0.7); }
 
 .busy-dots { display: inline-flex; gap: 4px; }
 .busy-dots i {
@@ -115,8 +137,8 @@ p { margin: 0; }
   padding: 4px 0;
   transition: color 140ms ease;
 }
-.tab:hover { color: rgba(var(--ink), 0.85); }
-.tab.active { color: rgb(var(--ink)); font-weight: 700; }
+.tab:hover { color: rgba(var(--accent), 0.85); }
+.tab.active { color: rgb(var(--accent)); font-weight: 700; }
 .tab-underline {
   position: absolute;
   bottom: -1px;
@@ -214,7 +236,7 @@ p { margin: 0; }
   display: flex;
   align-items: center;
   font-size: 12.5px;
-  color: rgb(var(--ink));
+  color: rgba(var(--accent), 0.9);
   border-radius: 8px;
   cursor: pointer;
 }

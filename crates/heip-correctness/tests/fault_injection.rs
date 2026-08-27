@@ -37,7 +37,7 @@ fn corrupted_ciphertext_bytes_never_crash() {
     // others will parse but decrypt to garbage (not detected as
     // corruption at all, which is itself the real, honest finding: CKKS
     // ciphertexts carry no built-in integrity check — see
-    // `heip security-lab`'s "no MAC/AEAD" finding).
+    // `heip_advisor::security_lab`'s "no MAC/AEAD" finding).
     for &offset_frac in &[0.0, 0.25, 0.5, 0.75, 0.99] {
         let offset = ((bytes.len() as f64) * offset_frac) as usize;
         let original = bytes[offset];

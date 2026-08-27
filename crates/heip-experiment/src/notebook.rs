@@ -41,7 +41,7 @@ pub fn render_markdown(result: &ExperimentResult) -> String {
     out.push_str(&format!("- Scheme: {}\n- Preset: {}\n- Iterations per sample: {}\n\n", spec.parameters.scheme, spec.parameters.preset, spec.parameters.iterations));
     out.push_str(
         "**Security estimate**: the `security_bits` figure attached to each benchmark sample below reflects OpenFHE's own \
-         RLWE hardness estimate for the chosen ring dimension/modulus chain (see `heip security-lab` for the full \
+         RLWE hardness estimate for the chosen ring dimension/modulus chain (see `heip_advisor::security_lab` for the full \
          cryptographic/application/implementation security breakdown — not restated here to avoid two sources of truth).\n\n",
     );
 
@@ -79,19 +79,19 @@ pub fn render_markdown(result: &ExperimentResult) -> String {
     }
 
     out.push_str("## Communication\n\n");
-    out.push_str("Not applicable to this report: this experiment ran entirely in-process. For a real client/server latency breakdown (encryption, upload, server compute, download, decryption), see `heip communication-analysis`.\n\n");
+    out.push_str("Not applicable to this report: this experiment ran entirely in-process, with no client/server split to measure.\n\n");
 
     out.push_str("## Limitations\n\n");
     out.push_str(
         "- Synthetic data only — no real-world dataset was used.\n\
          - CKKS results (if applicable) are approximate by construction; `precision loss` above is measured against this experiment's own plaintext reference, not an absolute bound.\n\
          - No formal security proof is included; `security_bits` is OpenFHE's own parameter-selection estimate, not an independent audit.\n\
-         - Single-machine, single-run measurements — see `heip bench-stats`/`heip regression-check` for distributional/trend analysis instead of one sample.\n\n",
+         - Single-machine, single-run measurements — see `heip_bench::stats::run_op_stats`/`heip_bench::regression::detect_regressions` for distributional/trend analysis instead of one sample.\n\n",
     );
 
     out.push_str("## Reproducibility\n\n");
     out.push_str(&format!(
-        "This experiment is fully reproducible from its `.heip` spec: dataset seed={}, same scheme/preset/parameters. `heip reproduce` re-runs a spec twice and confirms bit-identical results.\n",
+        "This experiment is fully reproducible from its `.heip` spec: dataset seed={}, same scheme/preset/parameters. Running `heip_experiment::run` twice from the same spec confirms bit-identical results.\n",
         spec.dataset.seed
     ));
 

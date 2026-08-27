@@ -24,17 +24,6 @@ pub fn openfhe_root() -> PathBuf {
     PathBuf::from(home).join(".local").join("openfhe")
 }
 
-/// Resolve the Microsoft SEAL install root: `SEAL_ROOT` if set, otherwise
-/// `<home>/.local/seal`, mirroring [`openfhe_root`]'s convention.
-pub fn seal_root() -> PathBuf {
-    if let Ok(root) = env::var("SEAL_ROOT") {
-        return PathBuf::from(root);
-    }
-    let home_var = if target_is_windows() { "USERPROFILE" } else { "HOME" };
-    let home = env::var(home_var).unwrap_or_else(|_| panic!("{home_var} not set; pass SEAL_ROOT explicitly"));
-    PathBuf::from(home).join(".local").join("seal")
-}
-
 /// True when compiling for a Windows target (any environment: MSVC or GNU).
 pub fn target_is_windows() -> bool {
     env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")

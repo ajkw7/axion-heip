@@ -2,8 +2,8 @@
 //! (multiplicative depth, whether it rotates) into a concrete, validated
 //! `heip_core::ContextParams` recommendation via `heip_advisor::recommend`
 //! — the same "always ends in a real, buildable context" guarantee
-//! `heip recommend` gives, just driven by the compiler's own analysis
-//! instead of numbers the caller has to work out by hand.
+//! `heip_advisor::recommend` gives directly, just driven by the compiler's
+//! own analysis instead of numbers the caller has to work out by hand.
 
 use heip_advisor::{Recommendation, TargetSecurityBits, WorkloadRequirements};
 use heip_core::{Result, SchemeKind};

@@ -1,6 +1,6 @@
 //! A real computation DAG: unlike [`crate::Tracer`] (which only records a
-//! linear call sequence — accurate for the strictly-sequential pipelines
-//! `heip analyze` builds, but unable to represent branching), this tracks
+//! linear call sequence — accurate for strictly-sequential pipelines, but
+//! unable to represent branching), this tracks
 //! each ciphertext's actual parent node(s), so a fan-out/fan-in circuit
 //! like
 //!

@@ -20,6 +20,14 @@
 //! versioned-together internal contract, not arbitrary external input —
 //! a missing/malformed field there means a bug in this workspace to fix,
 //! not a hostile payload to defend against.
+//!
+//! Every command below is `#[tauri::command(async)]`, not plain
+//! `#[tauri::command]`: none of these are `async fn` (backend.rs's HTTP
+//! calls are blocking `ureq`), and Tauri runs a non-async command
+//! directly on the main thread unless told otherwise - the same thread
+//! that pumps window messages. Without `(async)`, any of these blocking
+//! long enough (a benchmark, a slow heip-server round-trip) froze the
+//! whole window, Windows-drag included, for the duration.
 
 // clippy::needless_pass_by_value fires on every #[tauri::command] here:
 // `State<'_, T>` is taken by value because that's the exact signature
@@ -75,7 +83,7 @@ fn lock<'a>(state: &'a State<'a, SharedSession>) -> std::sync::MutexGuard<'a, ba
     state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_context(state: State<SharedSession>, preset: String) -> Value {
     match backend::create_context(&preset) {
         Ok(resp) => {
@@ -147,12 +155,12 @@ fn encrypt_slot(state: &State<SharedSession>, vector: &str, slot: char) -> Value
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn encrypt_a(state: State<SharedSession>, vector: String) -> Value {
     encrypt_slot(&state, &vector, 'A')
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn encrypt_b(state: State<SharedSession>, vector: String) -> Value {
     encrypt_slot(&state, &vector, 'B')
 }
@@ -204,22 +212,22 @@ fn run_binary_op(state: &State<SharedSession>, op_name: &str, label: &str) -> Va
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn op_add(state: State<SharedSession>) -> Value {
     run_binary_op(&state, "add", "add")
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn op_mul(state: State<SharedSession>) -> Value {
     run_binary_op(&state, "mul", "mul")
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn op_dot(state: State<SharedSession>) -> Value {
     run_binary_op(&state, "dot_product", "dot_product")
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn run_benchmark(state: State<SharedSession>, vector_a: String, vector_b: String) -> Value {
     let Some(context_id) = lock(&state).context_id else {
         return err_result("create a context first");
@@ -319,22 +327,22 @@ fn ms(v: &Value) -> std::time::Duration {
     std::time::Duration::from_secs_f64(v.as_f64().unwrap_or(0.0) / 1000.0)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn run_ppml_linear() -> Value {
     ppml_result("encrypted linear regression: server predicts on client's encrypted features\u{2026}", backend::ppml_linear())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn run_ppml_logistic() -> Value {
     ppml_result("encrypted logistic regression: sigmoid via degree-3 polynomial approximation\u{2026}", backend::ppml_logistic())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn run_ppml_nn() -> Value {
     ppml_result("encrypted 2-layer neural net: dense -> sigmoid -> dense\u{2026}", backend::ppml_nn())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn run_pipeline(ops: Vec<String>) -> Value {
     if ops.is_empty() {
         return err_result("pipeline is empty \u{2014} add ops from the palette first");

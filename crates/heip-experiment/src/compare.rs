@@ -1,5 +1,6 @@
-//! Experiment comparison: loads 2 or 3 previously-written `--json` reports
-//! (from `heip run-experiment`) and compares them across parameters,
+//! Experiment comparison: loads 2 or 3 previously-written JSON reports
+//! (produced by serializing `heip_experiment::runner::ExperimentResult`)
+//! and compares them across parameters,
 //! security, latency, throughput, memory, precision/ciphertext size,
 //! depth, and accuracy, then highlights it alongside which *input*
 //! parameters actually differ between the runs.
@@ -124,7 +125,7 @@ pub fn render_text(experiments: &[LoadedExperiment]) -> String {
             out.push_str("no measured outputs differ despite that — the inputs that changed didn't detectably affect this workload.\n");
         } else {
             out.push_str(&format!(
-                "outputs that also differ: {}\nthese are juxtaposed, not proven causal — with only {} run(s) and no repeated trials, this doesn't rule out measurement noise or a confound. Re-run with `heip bench-stats` for a distribution instead of a single sample if the difference matters.\n",
+                "outputs that also differ: {}\nthese are juxtaposed, not proven causal — with only {} run(s) and no repeated trials, this doesn't rule out measurement noise or a confound. Re-run via `heip_bench::stats::run_op_stats` for a distribution instead of a single sample if the difference matters.\n",
                 output_diffs.join(", "),
                 experiments.len()
             ));

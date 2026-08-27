@@ -6,9 +6,9 @@
 //! - **Application-level privacy**: even with a cryptographically sound
 //!   scheme, does *how HEIP uses it* leak anything (query patterns,
 //!   ciphertext shape, repeated-decryption inference)?
-//! - **Implementation security**: does HEIP's own demo code (the `serve`/
-//!   `connect`/`heip-server` network paths) introduce weaknesses that have
-//!   nothing to do with the cryptography at all?
+//! - **Implementation security**: does HEIP's own demo code (the
+//!   `heip-server` network path) introduce weaknesses that have nothing
+//!   to do with the cryptography at all?
 //!
 //! Findings in the second and third categories are facts about this
 //! codebase, verified by reading it (grep-able file:line references are in
@@ -91,7 +91,7 @@ pub fn analyze(params: &ContextParams) -> Vec<Finding> {
     findings.push(f(
         Domain::ApplicationPrivacy,
         Severity::Info,
-        "PublicBundle (used by `heip serve`/`connect` and `heip-server`) never contains the secret key — enforced by construction and covered by crates/heip-core/tests/serialization.rs::public_bundle_can_compute_but_never_decrypt",
+        "PublicBundle (used by `heip-server`) never contains the secret key — enforced by construction and covered by crates/heip-core/tests/serialization.rs::public_bundle_can_compute_but_never_decrypt",
     ));
     findings.push(f(
         Domain::ApplicationPrivacy,
@@ -107,22 +107,17 @@ pub fn analyze(params: &ContextParams) -> Vec<Finding> {
     findings.push(f(
         Domain::Implementation,
         Severity::Critical,
-        "heip serve/connect (crates/heip-cli/src/net.rs) sends its length-prefixed frames over plain TCP: no TLS, so the public context and ciphertexts are visible to a network observer and unprotected against tampering in transit (documented in net.rs itself: \"no concurrency, no auth, no TLS\")",
-    ));
-    findings.push(f(
-        Domain::Implementation,
-        Severity::Critical,
-        "heip serve/connect and heip-server (crates/heip-server/src/main.rs) perform no authentication: any client that can reach the port can submit computation requests (heip-server's own doc comment: \"no persistence or auth — anyone who can reach the port can use it\")",
+        "heip-server (crates/heip-server/src/main.rs) performs no authentication: any client that can reach the port can submit computation requests (heip-server's own doc comment: \"no persistence or auth — anyone who can reach the port can use it\")",
     ));
     findings.push(f(
         Domain::Implementation,
         Severity::Info,
-        "no rate limiting exists in heip serve/connect/heip-server — a network-adjacent party could submit unbounded computation requests; this is a resource-exhaustion (DoS) surface, not a confidentiality one, since the server still never has the secret key",
+        "no rate limiting exists in heip-server — a network-adjacent party could submit unbounded computation requests; this is a resource-exhaustion (DoS) surface, not a confidentiality one, since the server still never has the secret key",
     ));
     findings.push(f(
         Domain::Implementation,
         Severity::Info,
-        "for measured (not just asserted) timing-variance data illustrating why constant-time engineering matters for an HE service, see `heip side-channel-lab`",
+        "for measured (not just asserted) timing-variance data illustrating why constant-time engineering matters for an HE service, see crates/heip-analysis/src/side_channel.rs",
     ));
 
     findings

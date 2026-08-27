@@ -214,10 +214,9 @@ fn run_op(state: &mut AppState, context_id: u64, body: &Value) -> Result<Value, 
 }
 
 /// Runs one `heip_bench::run_sample` benchmark point server-side and
-/// returns it as JSON — the primitive `heip distribute` (the controller
-/// in crates/heip-cli/src/net.rs's distributed-experiments support) fans
-/// benchmark-matrix jobs out to, over plain HTTP, across however many
-/// `heip-server` worker processes are pointed at it.
+/// returns it as JSON — the primitive a distributed-experiments
+/// controller fans benchmark-matrix jobs out to, over plain HTTP, across
+/// however many `heip-server` worker processes are pointed at it.
 fn run_bench(body: &Value) -> Result<Value, String> {
     let scheme = parse_scheme(body["scheme"].as_str().unwrap_or("ckks"))?;
     let preset = parse_preset(body["preset"].as_str().unwrap_or("balanced"))?;
@@ -454,8 +453,8 @@ fn list_experiments(state: &AppState, project_id: Option<u64>) -> Result<Value, 
 }
 
 /// "Report generation": a plain-text rendering of one experiment's
-/// result, reusing `heip_experiment::pipeline::render_text` — the same
-/// text `heip run-pipeline` prints, served as a report body instead.
+/// result, reusing `heip_experiment::pipeline::render_text`, served as a
+/// report body.
 fn get_experiment_report(state: &AppState, id: u64) -> Result<Value, String> {
     let record = state.experiments.get(&id).ok_or("unknown experiment_id")?;
     Ok(json!({ "experiment_id": record.id, "report_text": heip_experiment::pipeline::render_text(&record.result) }))

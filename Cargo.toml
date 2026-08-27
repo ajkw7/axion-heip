@@ -3,8 +3,6 @@ resolver = "2"
 members = [
     "crates/heip-build-common",
     "crates/heip-ffi",
-    "crates/heip-seal-ffi",
-    "crates/heip-backend",
     "crates/heip-core",
     "crates/heip-ppml",
     "crates/heip-bench",
@@ -18,7 +16,6 @@ members = [
     "crates/heip-grpc",
     "crates/heip-secure",
     "crates/heip-plugin",
-    "crates/heip-cli",
     "crates/heip-gui",
     "examples/glass-prototype",
     "examples/glass-tauri/src-tauri",
