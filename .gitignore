@@ -1,5 +1,6 @@
 /target/
 /.cargo/config.toml
+/crates/heip-gui/gen/schemas/
 /installer/dist/
 /report.csv
 /report.json
