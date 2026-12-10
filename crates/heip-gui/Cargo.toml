@@ -3,11 +3,9 @@ name = "heip-gui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Interactive dashboard for the Homomorphic Encryption Intelligence Platform (Tauri, real backdrop-filter glass)"
-
-[lib]
-name = "heip_gui_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+description = "Interactive dashboard for the Homomorphic Encryption Intelligence Platform (Iced)"
+autolib = false
+build = false
 
 [[bin]]
 name = "heip-gui"
@@ -16,15 +14,9 @@ path = "src/main.rs"
 # Deliberately no dependency on heip-core/heip-ffi/OpenFHE here — all HE
 # computation runs in heip-server instead, reached over plain HTTP (see
 # src/backend.rs). That split is what lets this crate build and run
-# natively on Windows via WebView2 rather than needing WSL the way
+# natively on Windows via Iced rather than needing WSL the way
 # heip-server (and the old Slint UI this replaced) still does.
 [dependencies]
-tauri = { version = "2", features = [] }
-tauri-plugin-log = "2"
-serde = { version = "1", features = ["derive"] }
+iced = { version = "0.14", features = ["tokio"] }
 serde_json = "1"
 ureq = { version = "2", features = ["json"] }
-log = "0.4"
-
-[build-dependencies]
-tauri-build = { version = "2", features = [] }

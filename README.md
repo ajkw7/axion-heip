@@ -1,64 +1,33 @@
-# Axion
+# Axion HEIP
 
-HEIP — Homomorphic Encryption Intelligence Platform
-A safe Rust wrapper around [OpenFHE](https://github.com/openfheorg/openfhe-development)
-for exploring, benchmarking, and demonstrating homomorphic-encryption
-workflows (CKKS/BFV/BGV) and privacy-preserving ML, exposed via a
-Tauri desktop dashboard backed by an HTTP compute server.
+Homomorphic Encryption Intelligence Platform: Rust wrapper around [OpenFHE](https://github.com/openfheorg/openfhe-development) for CKKS, BFV, and BGV workflows and encrypted machine learning, served over HTTP to an Iced desktop app.
+
+## Quick Start
+
+Requires OpenFHE headers (`include/openfhe/`) and shared libraries (`lib/`) at `OPENFHE_ROOT` (defaults to `~/.local/openfhe` on Unix/WSL, `%USERPROFILE%\.local\openfhe` on Windows).
+
+- **Debian/Ubuntu/WSL (recommended)**: run `scripts/setup.sh` (interactive, idempotent) to install build tools and OpenFHE from source; run `scripts/setup.sh --check` for status only.
+- **Build, run, and test**:
+
+```sh
+cargo build --workspace
+cargo run -p heip-server --bin heip-server   # Terminal 1: HTTP compute server (default :8787)
+cargo run -p heip-gui --bin heip-gui         # Terminal 2: Iced desktop app
+cargo test --workspace
+```
+
+`heip-server` never receives secret keys from `heip-gui`, and neither process persists state after exit.
 
 ## Layout
 
-- `crates/heip-ffi` — low-level `cxx`-bridge FFI surface over OpenFHE (C++ shim in `cpp/`).
-- `crates/heip-core` — safe, ergonomic Rust API (`Context`, `Ciphertext`, presets, serialization). Everything else depends on this, never on `heip-ffi` directly.
-- `crates/heip-ppml` — privacy-preserving ML models with matched plaintext/encrypted prediction paths: linear regression, logistic regression (sigmoid via a degree-3 polynomial approximation — HE has no native `exp`/division), and a small dense-layer neural net.
-- `crates/heip-server` — the `heip-server` binary: an HTTP compute backend (context/ciphertext ops, benchmarks, experiments) that `heip-gui` talks to over plain HTTP.
-- `crates/heip-gui` — the `heip-gui` binary: a Tauri desktop dashboard covering the same context/arithmetic/PPML workflows, reached via `heip-server`.
-- `crates/heip-build-common` — shared `build.rs` helpers (OpenFHE root resolution, MSVC/Windows vs. Unix detection).
-- `native/heip-qt` — a standalone Qt6/C++ "inspector" proving the C++ core works without the Rust/cxx stack. A secondary demo, not a maintained second front-end.
+- `crates/heip-ffi` — low-level `cxx` bindings to OpenFHE (`cpp/` C++ shim).
+- `crates/heip-core` — safe Rust API (`Context`, `Ciphertext`, presets, serialization); all higher crates depend on this, not `heip-ffi`.
+- `crates/heip-ppml` — encrypted/plaintext ML models: linear regression, logistic regression (degree-3 polynomial sigmoid approximation, since homomorphic encryption lacks native `exp`/division), and a small dense neural network.
+- `crates/heip-server` — HTTP compute server (`heip-server`) for context/ciphertext operations, benchmarks, and experiments.
+- `crates/heip-gui` — Iced desktop app (`heip-gui`) talking to `heip-server` over HTTP.
+- `crates/heip-build-common` — shared `build.rs` helpers for locating OpenFHE across Windows/MSVC and Unix.
+- `native/heip-qt` — standalone Qt6/C++ inspector demo (secondary, not a maintained front-end).
 
-## Setup
+## Limits
 
-You need an OpenFHE install (headers + shared libs) at `OPENFHE_ROOT`
-(default `~/.local/openfhe` on Unix/WSL, `%USERPROFILE%\.local\openfhe`
-on Windows), containing `include/openfhe/` and `lib/`.
-
-**Debian/Ubuntu/WSL**: `scripts/setup.sh` walks through this interactively
-— base build tools, optionally the Tauri GUI's GTK3/WebKitGTK headers, and
-building + installing OpenFHE from source — skipping whatever's already
-in place, so it's safe to re-run. `scripts/setup.sh --check` reports
-status without installing or building anything.
-
-**Native Windows/MSVC**: not proven yet — build.rs and CMake support the
-MSVC toolchain, but nobody has actually built OpenFHE itself for MSVC
-here. OpenFHE's Windows support is known to be finicky (DLL symbol
-exports, OpenMP), so treat it as a from-source project of its own if you
-want to try it.
-
-**WSL (recommended, known-working)**: if OpenFHE is already installed
-inside your WSL distro at `~/.local/openfhe`, everything just builds:
-
-```
-wsl
-cd /mnt/c/path/to/Axion
-cargo build --workspace
-```
-
-## Running
-
-Start the compute server, then the desktop dashboard, which talks to it
-over plain HTTP (`heip-server` never receives a secret key from the GUI
-process, and neither persists anything beyond the running process):
-
-```
-# terminal 1 — HTTP compute backend (defaults to port 8787)
-cargo run -p heip-server --bin heip-server
-
-# terminal 2 — Tauri dashboard
-cargo run -p heip-gui --bin heip-gui
-```
-
-## Tests
-
-```
-cargo test --workspace
-```
+- **Native Windows/MSVC**: `build.rs` and CMake support MSVC, but building OpenFHE itself on MSVC is untested here (DLL exports and OpenMP require manual setup).
