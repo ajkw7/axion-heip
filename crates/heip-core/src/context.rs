@@ -432,9 +432,9 @@ impl Context {
     /// the matrix, or pad `matrix`/`x_ct` out to the context's batch size.
     pub fn matvec(&self, matrix: &[Vec<f64>], x_ct: &Ciphertext) -> Result<Ciphertext> {
         let n = x_ct.len();
-        if matrix.len() != n || matrix.iter().any(|row| row.len() != n) {
+        if n == 0 || matrix.len() != n || matrix.iter().any(|row| row.len() != n) {
             return Err(HeipError::InvalidParameter(format!(
-                "matvec requires a square {n}x{n} matrix matching the {n}-slot input ciphertext"
+                "matvec requires a non-empty square {n}x{n} matrix matching the {n}-slot input ciphertext"
             )));
         }
         self.check_depth_budget(x_ct)?;

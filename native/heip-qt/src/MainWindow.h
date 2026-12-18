@@ -1,8 +1,11 @@
 #pragma once
 
 #include <QMainWindow>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <thread>
+#include <vector>
 
 #include "HeSession.h"
 
@@ -28,6 +31,7 @@ class MainWindow : public QMainWindow {
 
 public:
     explicit MainWindow(QWidget* parent = nullptr);
+    ~MainWindow() override;
 
 private:
     void buildUi();
@@ -66,8 +70,9 @@ private:
     std::unique_ptr<HeSession> session_;
     std::optional<lbcrypto::Ciphertext<lbcrypto::DCRTPoly>> ctA_;
     std::optional<lbcrypto::Ciphertext<lbcrypto::DCRTPoly>> ctB_;
-    size_t ctALen_ = 0;
-    size_t ctBLen_ = 0;
+    std::optional<std::vector<double>> ctAVec_;
+    std::optional<std::vector<double>> ctBVec_;
+    std::thread workerThread_;
 };
 
 }  // namespace heipqt

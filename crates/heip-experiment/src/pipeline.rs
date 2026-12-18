@@ -117,7 +117,17 @@ pub fn run_pipeline_with_telemetry(config: &PipelineConfig, mut on_stage: impl F
 
     // 7. Verify
     let t = Instant::now();
-    let max_abs_error = decoded.iter().zip(&expected).map(|(d, e)| (d - e).abs()).fold(0.0, f64::max);
+    let max_abs_error = decoded
+        .iter()
+        .zip(&expected)
+        .map(|(d, e)| (d - e).abs())
+        .fold(0.0_f64, |acc, err| {
+            if acc.is_nan() || err.is_nan() {
+                f64::NAN
+            } else {
+                acc.max(err)
+            }
+        });
     let verified = max_abs_error < 1e-4;
     record!("verify", t.elapsed().as_nanos() as u64, format!("max_abs_error={max_abs_error:.3e} verified={verified}"));
 

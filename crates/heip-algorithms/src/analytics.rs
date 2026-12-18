@@ -28,6 +28,11 @@ pub fn covariance_plaintext(x: &[f64], y: &[f64]) -> f64 {
 /// machinery for each side. Costs 2 multiplicative levels: 1 for the
 /// `dot_product`, 1 more for the final `mean(x)*mean(y)` multiply.
 pub fn covariance_encrypted(ctx: &Context, x_ct: &Ciphertext, y_ct: &Ciphertext, n: usize) -> Result<Ciphertext> {
+    if n == 0 {
+        return Err(heip_core::HeipError::InvalidParameter(
+            "covariance_encrypted requires n >= 1".to_string(),
+        ));
+    }
     let xy_sum_ct = ctx.dot_product(x_ct, y_ct)?;
     let mean_xy_ct = ctx.mul_scalar_real(&xy_sum_ct, 1.0 / n as f64)?;
 
@@ -77,13 +82,19 @@ pub fn rank_plaintext(values: &[f64], index: usize) -> f64 {
 /// Real HE work: `values.len()` polynomial evaluations, each costing the
 /// same depth as `database::soft_filter_encrypted`'s (5 levels).
 pub fn rank_approx_encrypted(ctx: &Context, values_ct: &[Ciphertext], index: usize, steepness: f64) -> Result<Ciphertext> {
+    let target_ct = values_ct.get(index).ok_or_else(|| {
+        heip_core::HeipError::InvalidParameter(format!(
+            "rank index {index} out of bounds for {} ciphertexts",
+            values_ct.len()
+        ))
+    })?;
     let coeffs = heip_ppml::poly::sigmoid_approx_coeffs();
     let mut acc: Option<Ciphertext> = None;
     for (j, other_ct) in values_ct.iter().enumerate() {
         if j == index {
             continue;
         }
-        let diff_ct = ctx.sub(&values_ct[index], other_ct)?;
+        let diff_ct = ctx.sub(target_ct, other_ct)?;
         let scaled_ct = ctx.mul_scalar_real(&diff_ct, steepness)?;
         let indicator_ct = heip_ppml::poly::evaluate_encrypted(ctx, &scaled_ct, &coeffs)?;
         acc = Some(match acc {

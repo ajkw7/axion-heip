@@ -153,7 +153,9 @@ impl Parser {
         if let Some(Token::Caret) = self.peek() {
             self.next();
             match self.next() {
-                Some(Token::Num(n)) if n >= 0.0 && n.fract() == 0.0 => Ok(Expr::Pow(Box::new(base), n as u32)),
+                Some(Token::Num(n)) if n >= 0.0 && n.fract() == 0.0 && n <= u32::MAX as f64 => {
+                    Ok(Expr::Pow(Box::new(base), n as u32))
+                }
                 other => Err(ParseError(format!("expected a non-negative integer exponent after '^', got {other:?}"))),
             }
         } else {

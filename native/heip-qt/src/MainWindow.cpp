@@ -13,6 +13,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+#include <cmath>
 #include <sstream>
 #include <thread>
 #include <vector>
@@ -63,6 +64,12 @@ double maxAbsError(const std::vector<double>& expected, const std::vector<double
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     buildUi();
+}
+
+MainWindow::~MainWindow() {
+    if (workerThread_.joinable()) {
+        workerThread_.join();
+    }
 }
 
 void MainWindow::buildUi() {
@@ -196,12 +203,16 @@ void MainWindow::setBusy(bool busy) {
 }
 
 void MainWindow::runAsync(std::function<QStringList()> work, std::function<void()> onDone) {
+    if (workerThread_.joinable()) {
+        workerThread_.join();
+    }
     setBusy(true);
-    // Detached background thread; result delivery back to the UI thread
+    // Background worker thread; result delivery back to the UI thread
     // goes through QMetaObject::invokeMethod with a queued connection,
     // which is safe to call from any thread and is Qt's supported way to
-    // marshal work back onto the UI thread's event loop.
-    std::thread([this, work = std::move(work), onDone = std::move(onDone)]() mutable {
+    // marshal work back onto the UI thread's event loop. Joined in
+    // ~MainWindow() so `this` can never dangle.
+    workerThread_ = std::thread([this, work = std::move(work), onDone = std::move(onDone)]() mutable {
         QStringList lines = work();
         QMetaObject::invokeMethod(
             this,
@@ -215,7 +226,7 @@ void MainWindow::runAsync(std::function<QStringList()> work, std::function<void(
                 setBusy(false);
             },
             Qt::QueuedConnection);
-    }).detach();
+    });
 }
 
 void MainWindow::onCreateContext() {
@@ -225,84 +236,99 @@ void MainWindow::onCreateContext() {
     else if (presetText == "DeepCircuit") preset = Preset::DeepCircuit;
     else if (presetText == "HighSecurity") preset = Preset::HighSecurity;
 
+    auto infoOut = std::make_shared<QString>();
     runAsync(
-        [this, preset, presetText]() -> QStringList {
+        [this, preset, presetText, infoOut]() -> QStringList {
             try {
                 auto session = std::make_unique<HeSession>(preset);
                 session->keyGen();
                 const ContextEstimate est = session->estimate();
                 QString info = QString("scheme=CKKS  preset=%1  ring_dim=%2  mult_depth=%3  security=%4-bit  "
-                                        "est. fresh ciphertext ≈ %5 KB")
-                                    .arg(presetText)
-                                    .arg(est.ringDimension)
-                                    .arg(est.multDepth)
-                                    .arg(est.securityBits)
-                                    .arg(est.estimatedCiphertextBytes / 1024);
+                                       "est. fresh ciphertext ≈ %5 KB")
+                                   .arg(presetText)
+                                   .arg(est.ringDimension)
+                                   .arg(est.multDepth)
+                                   .arg(est.securityBits)
+                                   .arg(est.estimatedCiphertextBytes / 1024);
                 session_ = std::move(session);
                 ctA_.reset();
                 ctB_.reset();
-                contextInfoLabel_->setText(info);
-                ctAInfoLabel_->setText("(not encrypted)");
-                ctBInfoLabel_->setText("(not encrypted)");
+                ctAVec_.reset();
+                ctBVec_.reset();
+                *infoOut = info;
                 return {QString("[ok] context created — %1").arg(info)};
             } catch (const std::exception& e) {
                 return {QString("[error] failed to create context: %1").arg(e.what())};
             }
         },
-        [this] { setBusy(false); });
+        [this, infoOut] {
+            if (!infoOut->isEmpty()) {
+                contextInfoLabel_->setText(*infoOut);
+                ctAInfoLabel_->setText("(not encrypted)");
+                ctBInfoLabel_->setText("(not encrypted)");
+            }
+        });
 }
 
 void MainWindow::onEncrypt(bool isA) {
     QLineEdit* edit = isA ? vectorAEdit_ : vectorBEdit_;
     const QString text = edit->text();
 
-    runAsync([this, isA, text]() -> QStringList {
-        if (!session_) {
-            return {"[error] create a context first"};
-        }
-        QString err;
-        auto values = parseVector(text, &err);
-        if (!values) {
-            return {QString("[error] vector %1: %2").arg(isA ? "A" : "B", err)};
-        }
-        try {
-            auto ct = session_->encrypt(*values);
-            const QString info = QString("%1 slots, level=%2, size≈%3 B")
-                                      .arg(values->size())
-                                      .arg(session_->level(ct))
-                                      .arg(session_->serializedSize(ct));
-            if (isA) {
-                ctA_ = ct;
-                ctALen_ = values->size();
-                ctAInfoLabel_->setText(info);
-            } else {
-                ctB_ = ct;
-                ctBLen_ = values->size();
-                ctBInfoLabel_->setText(info);
+    auto infoOut = std::make_shared<QString>();
+    runAsync(
+        [this, isA, text, infoOut]() -> QStringList {
+            if (!session_) {
+                return {"[error] create a context first"};
             }
-            return {QString("[ok] encrypted %1: %2").arg(isA ? "A" : "B", info)};
-        } catch (const std::exception& e) {
-            return {QString("[error] encrypt %1 failed: %2").arg(isA ? "A" : "B", e.what())};
-        }
-    });
+            QString err;
+            auto values = parseVector(text, &err);
+            if (!values) {
+                return {QString("[error] vector %1: %2").arg(isA ? "A" : "B", err)};
+            }
+            try {
+                auto ct = session_->encrypt(*values);
+                const QString info = QString("%1 slots, level=%2, size≈%3 B")
+                                         .arg(values->size())
+                                         .arg(session_->level(ct))
+                                         .arg(session_->serializedSize(ct));
+                if (isA) {
+                    ctA_ = ct;
+                    ctAVec_ = *values;
+                } else {
+                    ctB_ = ct;
+                    ctBVec_ = *values;
+                }
+                *infoOut = info;
+                return {QString("[ok] encrypted %1: %2").arg(isA ? "A" : "B", info)};
+            } catch (const std::exception& e) {
+                return {QString("[error] encrypt %1 failed: %2").arg(isA ? "A" : "B", e.what())};
+            }
+        },
+        [this, isA, infoOut] {
+            if (!infoOut->isEmpty()) {
+                if (isA) {
+                    ctAInfoLabel_->setText(*infoOut);
+                } else {
+                    ctBInfoLabel_->setText(*infoOut);
+                }
+            }
+        });
 }
 
 void MainWindow::onAdd() {
-    const QString aText = vectorAEdit_->text();
-    const QString bText = vectorBEdit_->text();
-    runAsync([this, aText, bText]() -> QStringList {
-        if (!session_ || !ctA_ || !ctB_) {
+    runAsync([this]() -> QStringList {
+        if (!session_ || !ctA_ || !ctB_ || !ctAVec_ || !ctBVec_) {
             return {"[error] encrypt both A and B first"};
         }
         try {
+            const size_t outLen = std::max(ctAVec_->size(), ctBVec_->size());
             auto result = session_->add(*ctA_, *ctB_);
-            auto decoded = session_->decrypt(result, std::max(ctALen_, ctBLen_));
-            QString errA, errB;
-            auto a = parseVector(aText, &errA);
-            auto b = parseVector(bText, &errB);
-            std::vector<double> expected;
-            if (a && b) {
-                for (size_t i = 0; i < a->size() && i < b->size(); ++i) expected.push_back((*a)[i] + (*b)[i]);
+            auto decoded = session_->decrypt(result, outLen);
+            std::vector<double> expected(outLen, 0.0);
+            for (size_t i = 0; i < outLen; ++i) {
+                const double av = i < ctAVec_->size() ? (*ctAVec_)[i] : 0.0;
+                const double bv = i < ctBVec_->size() ? (*ctBVec_)[i] : 0.0;
+                expected[i] = av + bv;
             }
             return {QString("[ok] add: %1  (plaintext: %2, max_abs_error=%3)  level=%4 size≈%5 B")
                         .arg(formatVector(decoded), formatVector(expected))
@@ -316,21 +342,19 @@ void MainWindow::onAdd() {
 }
 
 void MainWindow::onMul() {
-    const QString aText = vectorAEdit_->text();
-    const QString bText = vectorBEdit_->text();
-    runAsync([this, aText, bText]() -> QStringList {
-        if (!session_ || !ctA_ || !ctB_) {
+    runAsync([this]() -> QStringList {
+        if (!session_ || !ctA_ || !ctB_ || !ctAVec_ || !ctBVec_) {
             return {"[error] encrypt both A and B first"};
         }
         try {
+            const size_t outLen = std::max(ctAVec_->size(), ctBVec_->size());
             auto result = session_->mul(*ctA_, *ctB_);
-            auto decoded = session_->decrypt(result, std::max(ctALen_, ctBLen_));
-            QString errA, errB;
-            auto a = parseVector(aText, &errA);
-            auto b = parseVector(bText, &errB);
-            std::vector<double> expected;
-            if (a && b) {
-                for (size_t i = 0; i < a->size() && i < b->size(); ++i) expected.push_back((*a)[i] * (*b)[i]);
+            auto decoded = session_->decrypt(result, outLen);
+            std::vector<double> expected(outLen, 0.0);
+            for (size_t i = 0; i < outLen; ++i) {
+                const double av = i < ctAVec_->size() ? (*ctAVec_)[i] : 0.0;
+                const double bv = i < ctBVec_->size() ? (*ctBVec_)[i] : 0.0;
+                expected[i] = av * bv;
             }
             return {QString("[ok] mul: %1  (plaintext: %2, max_abs_error=%3)  level=%4 size≈%5 B")
                         .arg(formatVector(decoded), formatVector(expected))
@@ -344,21 +368,16 @@ void MainWindow::onMul() {
 }
 
 void MainWindow::onDot() {
-    const QString aText = vectorAEdit_->text();
-    const QString bText = vectorBEdit_->text();
-    runAsync([this, aText, bText]() -> QStringList {
-        if (!session_ || !ctA_ || !ctB_) {
+    runAsync([this]() -> QStringList {
+        if (!session_ || !ctA_ || !ctB_ || !ctAVec_ || !ctBVec_) {
             return {"[error] encrypt both A and B first"};
         }
         try {
             auto result = session_->dotProduct(*ctA_, *ctB_);
             auto decoded = session_->decrypt(result, 1);
-            QString errA, errB;
-            auto a = parseVector(aText, &errA);
-            auto b = parseVector(bText, &errB);
             double expected = 0.0;
-            if (a && b) {
-                for (size_t i = 0; i < a->size() && i < b->size(); ++i) expected += (*a)[i] * (*b)[i];
+            for (size_t i = 0; i < ctAVec_->size() && i < ctBVec_->size(); ++i) {
+                expected += (*ctAVec_)[i] * (*ctBVec_)[i];
             }
             const double actual = decoded.empty() ? std::nan("") : decoded[0];
             return {QString("[ok] dot_product: %1  (plaintext: %2, abs_error=%3)  level=%4 size≈%5 B")

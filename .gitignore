@@ -1,10 +1,41 @@
-/target/
+# Rust
+target/
+**/*.rs.bk
+*.pdb
 /.cargo/config.toml
 /crates/heip-gui/gen/schemas/
 /installer/dist/
+
+# C++ / CMake (native/heip-qt)
+native/heip-qt/build/
+native/heip-qt/out/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+CMakeUserPresets.json
+
+# Benchmark / experiment outputs
 /report.csv
 /report.json
 /report.pdf
 /report.sqlite
 /experiment.log
 /nul
+
+# Editors / IDEs (keep tracked .vscode/settings.json)
+.vscode/*
+!.vscode/settings.json
+.idea/
+.vs/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local environment / logs
+.env
+.env.local
+*.log

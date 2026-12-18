@@ -23,10 +23,10 @@ pub fn compare_to_plaintext(decoded: &[f64], expected: &[f64]) -> ErrorReport {
 
     for i in 0..decoded.len().min(expected.len()) {
         let abs_err = (decoded[i] - expected[i]).abs();
-        max_abs = max_abs.max(abs_err);
+        max_abs = if max_abs.is_nan() || abs_err.is_nan() { f64::NAN } else { max_abs.max(abs_err) };
         sum_abs += abs_err;
         let rel_err = if expected[i].abs() > 1e-12 { abs_err / expected[i].abs() } else { 0.0 };
-        max_rel = max_rel.max(rel_err);
+        max_rel = if max_rel.is_nan() || rel_err.is_nan() { f64::NAN } else { max_rel.max(rel_err) };
         sum_rel += rel_err;
     }
 
