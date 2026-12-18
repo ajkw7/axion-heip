@@ -71,6 +71,11 @@ fn overlaps(a: &ClassStats, b: &ClassStats) -> bool {
 /// fixed CKKS context, and reports whether the resulting timing
 /// distributions are statistically distinguishable at 95% confidence.
 pub fn run(op: &str, vector_len: usize, trials: u32, warmup: u32) -> Result<SideChannelReport> {
+    if trials == 0 {
+        return Err(heip_core::HeipError::InvalidParameter(
+            "trials must be at least 1".to_string(),
+        ));
+    }
     let slots = vector_len.max(2).next_power_of_two();
     let mut ctx = Context::new(ContextParams::Ckks(CkksParams { batch_size: slots as u32, mult_depth: 2, ..Preset::Balanced.ckks() }))?;
     ctx.key_gen()?;

@@ -10,6 +10,7 @@
 
 mod actions;
 mod backend;
+mod win11;
 
 use std::sync::Arc;
 
@@ -278,11 +279,7 @@ impl App {
     }
 
     fn theme(&self) -> Theme {
-        if self.dark {
-            Theme::Dark
-        } else {
-            Theme::Light
-        }
+        win11::theme(self.dark)
     }
 
     fn view(&self) -> Element<'_, Message> {
@@ -592,6 +589,7 @@ fn main() -> iced::Result {
     iced::application(App::new, App::update, App::view)
         .title("Axion HEIP")
         .theme(App::theme)
+        .default_font(win11::FONT)
         .subscription(App::subscription)
         .window_size((1100.0, 820.0))
         .run()

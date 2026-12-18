@@ -36,6 +36,11 @@ fn mean_ns(total: Duration, iterations: u32) -> u64 {
 /// `Context::matvec` needs it — see that method's docs). For BFV/BGV,
 /// `vector_len` is used as-is.
 pub fn run_sample(scheme: SchemeKind, preset: Preset, vector_len: usize, iterations: u32) -> Result<Sample> {
+    if iterations == 0 {
+        return Err(heip_core::HeipError::InvalidParameter(
+            "iterations must be at least 1".to_string(),
+        ));
+    }
     let mut sys = System::new();
     let pid = sysinfo::get_current_pid().expect("current pid must be resolvable");
     sys.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]));

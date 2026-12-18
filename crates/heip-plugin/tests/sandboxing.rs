@@ -85,3 +85,11 @@ fn cpu_burning_plugin_is_stopped_by_the_rlimit() {
     assert!(result.is_err(), "expected the CPU-bound plugin to be stopped (SIGXCPU/kill), got {result:?}");
     assert!(elapsed < Duration::from_secs(10), "expected RLIMIT_CPU to stop this well before the 15s wall-clock timeout, took {elapsed:?}");
 }
+
+#[test]
+fn path_traversal_entry_point_is_rejected() {
+    let mut manifest = test_manifest();
+    manifest.entry_point = "../escape".to_string();
+    let result = invoke(&manifest, &base_dir(), r#"{"action":"echo"}"#, &ResourceLimits::default());
+    assert!(matches!(result, Err(PluginError::SpawnFailed(_))), "expected SpawnFailed for traversal path, got {result:?}");
+}

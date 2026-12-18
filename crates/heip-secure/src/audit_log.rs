@@ -66,7 +66,18 @@ impl AuditLog {
 
 fn read_entries(path: &str) -> std::io::Result<Vec<AuditEntry>> {
     match std::fs::read_to_string(path) {
-        Ok(text) => Ok(text.lines().filter_map(|line| serde_json::from_str(line).ok()).collect()),
+        Ok(text) => {
+            let mut entries = Vec::new();
+            for line in text.lines() {
+                if line.trim().is_empty() {
+                    continue;
+                }
+                let entry: AuditEntry = serde_json::from_str(line)
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+                entries.push(entry);
+            }
+            Ok(entries)
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(e),
     }
@@ -143,6 +154,26 @@ mod tests {
         }
 
         assert_eq!(verify_log(path_str).unwrap(), Ok(()), "chain across a reopen must still verify");
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn corrupted_tail_line_is_rejected() {
+        let path = std::env::temp_dir().join("heip_secure_test_audit_corrupt.log");
+        let path_str = path.to_str().unwrap();
+        std::fs::remove_file(&path).ok();
+
+        let mut log = AuditLog::open(path_str).unwrap();
+        log.record("key_gen", "context id 1").unwrap();
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(path_str)
+            .unwrap()
+            .write_all(b"not valid json\n")
+            .unwrap();
+
+        let err = verify_log(path_str).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
         std::fs::remove_file(&path).ok();
     }
 }

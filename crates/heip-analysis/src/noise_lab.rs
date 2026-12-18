@@ -29,9 +29,10 @@ fn record(ctx: &Context, ct: &Ciphertext, plain: &[f64], op: &str) -> Result<Noi
     let mut max_rel = 0.0f64;
     for (d, p) in decoded.iter().zip(plain) {
         let abs_err = (d - p).abs();
-        max_abs = max_abs.max(abs_err);
+        max_abs = if max_abs.is_nan() || abs_err.is_nan() { f64::NAN } else { max_abs.max(abs_err) };
         if p.abs() > 1e-9 {
-            max_rel = max_rel.max(abs_err / p.abs());
+            let rel_err = abs_err / p.abs();
+            max_rel = if max_rel.is_nan() || rel_err.is_nan() { f64::NAN } else { max_rel.max(rel_err) };
         }
     }
     Ok(NoiseLabStep {

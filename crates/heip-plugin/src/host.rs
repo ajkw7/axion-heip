@@ -10,6 +10,7 @@
 //! failure cleanly).
 
 use std::io::{BufRead, BufReader, Write};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -68,6 +69,24 @@ impl Default for ResourceLimits {
     }
 }
 
+fn resolve_entry_point(base_dir: &str, entry_point: &str) -> Result<PathBuf, PluginError> {
+    if entry_point.is_empty() {
+        return Err(PluginError::SpawnFailed("plugin entry_point is empty".to_string()));
+    }
+    let rel = Path::new(entry_point);
+    for comp in rel.components() {
+        match comp {
+            Component::Normal(_) | Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(PluginError::SpawnFailed(format!(
+                    "unsafe plugin entry_point '{entry_point}': must be a relative path within base_dir"
+                )));
+            }
+        }
+    }
+    Ok(Path::new(base_dir).join(rel))
+}
+
 /// Spawns `manifest`'s `entry_point`, writes `request_json` as one line
 /// to its stdin, and waits up to `limits.wall_clock_timeout` for one
 /// line back on stdout. A hang past the timeout is handled by actually
@@ -76,7 +95,7 @@ impl Default for ResourceLimits {
 /// can only report a timeout, not enforce one (a subprocess *can* be
 /// killed safely; an in-flight FFI call on a thread cannot).
 pub fn invoke(manifest: &PluginManifest, base_dir: &str, request_json: &str, limits: &ResourceLimits) -> Result<String, PluginError> {
-    let entry_point = format!("{base_dir}/{}", manifest.entry_point);
+    let entry_point = resolve_entry_point(base_dir, &manifest.entry_point)?;
 
     let mut cmd = Command::new(&entry_point);
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -84,8 +103,12 @@ pub fn invoke(manifest: &PluginManifest, base_dir: &str, request_json: &str, lim
 
     let mut child: Child = cmd.spawn().map_err(|e| PluginError::SpawnFailed(e.to_string()))?;
 
-    if let Some(stdin) = child.stdin.as_mut() {
-        writeln!(stdin, "{request_json}").map_err(|e| PluginError::Io(e.to_string()))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        if let Err(e) = writeln!(stdin, "{request_json}") {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(PluginError::Io(e.to_string()));
+        }
     }
 
     let stdout = child.stdout.take().expect("stdout was piped");
@@ -108,6 +131,7 @@ pub fn invoke(manifest: &PluginManifest, base_dir: &str, request_json: &str, lim
                 _ => {
                     std::thread::sleep(Duration::from_millis(50));
                     let _ = child.kill();
+                    let _ = child.wait();
                 }
             }
             Ok(line.trim().to_string())
