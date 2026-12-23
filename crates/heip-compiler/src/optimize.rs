@@ -32,7 +32,10 @@ fn suggest_binary_exponentiation(graph: &HeirGraph) -> Vec<Suggestion> {
         // along the way firing its own redundant suggestion.
         let continues = graph.children_of(n.id).iter().any(|&c| {
             let child = graph.node(c);
-            child.op == HeirOp::Multiply && child.inputs.len() == 2 && child.inputs[0] == n.id && child.inputs[1] == base
+            child.op == HeirOp::Multiply
+                && child.inputs.len() == 2
+                && child.inputs[0] == n.id
+                && child.inputs[1] == base
         });
         if continues {
             continue;
@@ -40,7 +43,8 @@ fn suggest_binary_exponentiation(graph: &HeirGraph) -> Vec<Suggestion> {
         let mut chain_len = 1;
         let mut cur = a;
         while let Some(parent) = graph.nodes.get(cur) {
-            if parent.op == HeirOp::Multiply && parent.inputs.len() == 2 && parent.inputs[1] == base {
+            if parent.op == HeirOp::Multiply && parent.inputs.len() == 2 && parent.inputs[1] == base
+            {
                 chain_len += 1;
                 cur = parent.inputs[0];
             } else {
@@ -106,7 +110,10 @@ mod tests {
         let expr = parse("x^5").unwrap();
         let graph = lower(&expr);
         let suggestions = suggest(&graph);
-        assert!(suggestions.iter().any(|s| s.category == "depth-reduction"), "expected a depth-reduction suggestion for x^5, got {suggestions:?}");
+        assert!(
+            suggestions.iter().any(|s| s.category == "depth-reduction"),
+            "expected a depth-reduction suggestion for x^5, got {suggestions:?}"
+        );
     }
 
     #[test]
@@ -114,6 +121,9 @@ mod tests {
         let expr = parse("x^2").unwrap();
         let graph = lower(&expr);
         let suggestions = suggest(&graph);
-        assert!(!suggestions.iter().any(|s| s.category == "depth-reduction"), "x^2 is already minimal depth, should not be flagged, got {suggestions:?}");
+        assert!(
+            !suggestions.iter().any(|s| s.category == "depth-reduction"),
+            "x^2 is already minimal depth, should not be flagged, got {suggestions:?}"
+        );
     }
 }

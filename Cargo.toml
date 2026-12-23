@@ -9,6 +9,7 @@ members = [
     "crates/heip-analysis",
     "crates/heip-experiment",
     "crates/heip-advisor",
+    "crates/heip-worker",
     "crates/heip-server",
     "crates/heip-algorithms",
     "crates/heip-compiler",
@@ -17,8 +18,6 @@ members = [
     "crates/heip-secure",
     "crates/heip-plugin",
     "crates/heip-gui",
-    "examples/glass-prototype",
-    "examples/glass-tauri/src-tauri",
 ]
 
 [workspace.package]

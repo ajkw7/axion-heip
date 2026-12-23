@@ -20,7 +20,12 @@ fn parse_rotate_index(op: &str) -> Option<i32> {
 pub fn analyze(trace: &Trace) -> Vec<Suggestion> {
     let mut suggestions = Vec::new();
 
-    let rotation_ops: Vec<&str> = trace.steps.iter().filter(|s| s.op.starts_with("rotate(")).map(|s| s.op.as_str()).collect();
+    let rotation_ops: Vec<&str> = trace
+        .steps
+        .iter()
+        .filter(|s| s.op.starts_with("rotate("))
+        .map(|s| s.op.as_str())
+        .collect();
 
     let mut counts: HashMap<&str, u32> = HashMap::new();
     for op in &rotation_ops {
@@ -100,11 +105,24 @@ pub struct CircuitStats {
 /// trace-level analyzer can determine is safe to do automatically.
 pub fn before_after(trace: &Trace) -> (CircuitStats, CircuitStats) {
     let depth = trace.steps.iter().map(|s| s.level_after).max().unwrap_or(0);
-    let rotation_ops: Vec<&str> = trace.steps.iter().filter(|s| s.op.starts_with("rotate(")).map(|s| s.op.as_str()).collect();
+    let rotation_ops: Vec<&str> = trace
+        .steps
+        .iter()
+        .filter(|s| s.op.starts_with("rotate("))
+        .map(|s| s.op.as_str())
+        .collect();
     let unique_rotations: HashSet<&str> = rotation_ops.iter().copied().collect();
 
-    let before = CircuitStats { depth, rotations: rotation_ops.len() as u32, multiplications: trace.multiplication_count };
-    let after = CircuitStats { depth, rotations: unique_rotations.len() as u32, multiplications: trace.multiplication_count };
+    let before = CircuitStats {
+        depth,
+        rotations: rotation_ops.len() as u32,
+        multiplications: trace.multiplication_count,
+    };
+    let after = CircuitStats {
+        depth,
+        rotations: unique_rotations.len() as u32,
+        multiplications: trace.multiplication_count,
+    };
     (before, after)
 }
 
@@ -116,7 +134,11 @@ fn pct_change(before: u32, after: u32) -> String {
     if delta.abs() < 0.05 {
         String::new()
     } else {
-        format!(" {}{:.0}%", if delta > 0.0 { "↓" } else { "↑" }, delta.abs())
+        format!(
+            " {}{:.0}%",
+            if delta > 0.0 { "↓" } else { "↑" },
+            delta.abs()
+        )
     }
 }
 

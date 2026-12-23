@@ -39,13 +39,22 @@ pub struct Issue {
 /// user-supplied parameter set *before* paying that cost.
 pub fn validate(params: &ContextParams) -> Vec<Issue> {
     let mut issues = Vec::new();
-    let err = |msg: String| Issue { severity: Severity::Error, message: msg };
-    let warn = |msg: String| Issue { severity: Severity::Warning, message: msg };
+    let err = |msg: String| Issue {
+        severity: Severity::Error,
+        message: msg,
+    };
+    let warn = |msg: String| Issue {
+        severity: Severity::Warning,
+        message: msg,
+    };
 
     match params {
         ContextParams::Ckks(p) => {
             if p.mult_depth == 0 {
-                issues.push(err("mult_depth is 0 — no multiplication (or dot_product/matvec) will be possible".to_string()));
+                issues.push(err(
+                    "mult_depth is 0 — no multiplication (or dot_product/matvec) will be possible"
+                        .to_string(),
+                ));
             }
             if !p.batch_size.is_power_of_two() || p.batch_size < 2 {
                 issues.push(err(format!("batch_size {} must be a power of two, at least 2 (CKKS packs into power-of-two slot counts)", p.batch_size)));
@@ -58,7 +67,10 @@ pub fn validate(params: &ContextParams) -> Vec<Issue> {
             }
             if p.ring_dim != 0 {
                 if !p.ring_dim.is_power_of_two() {
-                    issues.push(err(format!("ring_dim {} must be a power of two", p.ring_dim)));
+                    issues.push(err(format!(
+                        "ring_dim {} must be a power of two",
+                        p.ring_dim
+                    )));
                 } else if p.ring_dim / 2 < p.batch_size {
                     issues.push(err(format!(
                         "ring_dim {} only supports batch_size up to {}, but batch_size is {}",
@@ -75,10 +87,15 @@ pub fn validate(params: &ContextParams) -> Vec<Issue> {
         }
         ContextParams::Bfv(p) | ContextParams::Bgv(p) => {
             if p.mult_depth == 0 {
-                issues.push(err("mult_depth is 0 — no multiplication will be possible".to_string()));
+                issues.push(err(
+                    "mult_depth is 0 — no multiplication will be possible".to_string()
+                ));
             }
             if p.plaintext_modulus < 2 {
-                issues.push(err(format!("plaintext_modulus {} must be at least 2", p.plaintext_modulus)));
+                issues.push(err(format!(
+                    "plaintext_modulus {} must be at least 2",
+                    p.plaintext_modulus
+                )));
             } else if !is_prime(p.plaintext_modulus) {
                 // Verified, not theoretical: a non-prime plaintext_modulus
                 // (1048576) reached OpenFHE's own parameter generation and
@@ -96,7 +113,10 @@ pub fn validate(params: &ContextParams) -> Vec<Issue> {
             }
             if p.ring_dim != 0 {
                 if !p.ring_dim.is_power_of_two() {
-                    issues.push(err(format!("ring_dim {} must be a power of two", p.ring_dim)));
+                    issues.push(err(format!(
+                        "ring_dim {} must be a power of two",
+                        p.ring_dim
+                    )));
                 }
                 issues.push(warn("ring_dim is overridden explicitly, which also sets security to HEStd_NotSet — not a production security level".to_string()));
             }
@@ -107,7 +127,9 @@ pub fn validate(params: &ContextParams) -> Vec<Issue> {
 }
 
 pub fn is_valid(params: &ContextParams) -> bool {
-    validate(params).iter().all(|i| i.severity != Severity::Error)
+    validate(params)
+        .iter()
+        .all(|i| i.severity != Severity::Error)
 }
 
 pub fn render_text(issues: &[Issue]) -> String {

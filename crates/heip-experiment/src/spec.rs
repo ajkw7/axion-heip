@@ -89,12 +89,18 @@ pub struct Operations {
 }
 
 fn default_models() -> Vec<String> {
-    vec!["linear_regression".to_string(), "logistic_regression".to_string(), "neural_net".to_string()]
+    vec![
+        "linear_regression".to_string(),
+        "logistic_regression".to_string(),
+        "neural_net".to_string(),
+    ]
 }
 
 impl Default for Operations {
     fn default() -> Self {
-        Self { models: default_models() }
+        Self {
+            models: default_models(),
+        }
     }
 }
 

@@ -62,14 +62,25 @@ fn solve_linear_system(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>
 /// lowest order first — same convention as `heip_ppml::poly`) to
 /// `target` sampled at `num_points` evenly-spaced points across
 /// `[range_low, range_high]`.
-pub fn fit_polynomial(target: impl Fn(f64) -> f64, range_low: f64, range_high: f64, degree: u32, num_points: usize) -> Option<Vec<f64>> {
+pub fn fit_polynomial(
+    target: impl Fn(f64) -> f64,
+    range_low: f64,
+    range_high: f64,
+    degree: u32,
+    num_points: usize,
+) -> Option<Vec<f64>> {
     let num_points = num_points.max(degree as usize + 1);
-    let xs: Vec<f64> = (0..num_points).map(|i| range_low + (range_high - range_low) * i as f64 / (num_points - 1) as f64).collect();
+    let xs: Vec<f64> = (0..num_points)
+        .map(|i| range_low + (range_high - range_low) * i as f64 / (num_points - 1) as f64)
+        .collect();
     let ys: Vec<f64> = xs.iter().map(|&x| target(x)).collect();
 
     let n_coeffs = degree as usize + 1;
     // Design matrix A (num_points x n_coeffs): A[i][j] = xs[i]^j
-    let design: Vec<Vec<f64>> = xs.iter().map(|&x| (0..n_coeffs).map(|j| x.powi(j as i32)).collect()).collect();
+    let design: Vec<Vec<f64>> = xs
+        .iter()
+        .map(|&x| (0..n_coeffs).map(|j| x.powi(j as i32)).collect())
+        .collect();
 
     // Normal equations: (AᵀA) c = Aᵀy
     let mut ata = vec![vec![0.0; n_coeffs]; n_coeffs];
@@ -87,16 +98,27 @@ pub fn fit_polynomial(target: impl Fn(f64) -> f64, range_low: f64, range_high: f
 }
 
 pub fn eval_polynomial(coeffs: &[f64], x: f64) -> f64 {
-    coeffs.iter().enumerate().map(|(i, c)| c * x.powi(i as i32)).sum()
+    coeffs
+        .iter()
+        .enumerate()
+        .map(|(i, c)| c * x.powi(i as i32))
+        .sum()
 }
 
 /// Real measured max-absolute-error of `coeffs` against `target` over
 /// `range`, sampled at `num_points` — the honest check that a fit
 /// actually fits, not just an assumption.
-pub fn fit_error(coeffs: &[f64], target: impl Fn(f64) -> f64, range_low: f64, range_high: f64, num_points: usize) -> f64 {
+pub fn fit_error(
+    coeffs: &[f64],
+    target: impl Fn(f64) -> f64,
+    range_low: f64,
+    range_high: f64,
+    num_points: usize,
+) -> f64 {
     (0..num_points)
         .map(|i| {
-            let x = range_low + (range_high - range_low) * i as f64 / (num_points - 1).max(1) as f64;
+            let x =
+                range_low + (range_high - range_low) * i as f64 / (num_points - 1).max(1) as f64;
             (eval_polynomial(coeffs, x) - target(x)).abs()
         })
         .fold(0.0, f64::max)
@@ -127,7 +149,13 @@ mod tests {
             let c = fit_polynomial(f64::exp, -1.0, 1.0, 6, 30).unwrap();
             fit_error(&c, f64::exp, -1.0, 1.0, 200)
         };
-        assert!(err_deg6 < err_deg2, "higher degree should fit exp better: deg2={err_deg2} deg6={err_deg6}");
-        assert!(err_deg6 < 0.01, "degree 6 over [-1,1] should fit exp tightly, got {err_deg6}");
+        assert!(
+            err_deg6 < err_deg2,
+            "higher degree should fit exp better: deg2={err_deg2} deg6={err_deg6}"
+        );
+        assert!(
+            err_deg6 < 0.01,
+            "degree 6 over [-1,1] should fit exp tightly, got {err_deg6}"
+        );
     }
 }

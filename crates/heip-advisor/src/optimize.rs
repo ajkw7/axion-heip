@@ -9,7 +9,9 @@
 
 use std::time::Instant;
 
-use heip_core::{CkksParams, Context, ContextEstimate, ContextParams, Result, SchemeKind, SecurityLevel};
+use heip_core::{
+    CkksParams, Context, ContextEstimate, ContextParams, Result, SchemeKind, SecurityLevel,
+};
 
 use crate::{TargetSecurityBits, WorkloadRequirements};
 
@@ -110,12 +112,27 @@ pub fn search(spec: &WorkloadSpec) -> SearchResult {
                 rejected: Some(format!("{e}")),
             },
         };
-        let best = if candidate.rejected.is_none() { Some(0) } else { None };
-        return SearchResult { candidates: vec![candidate], best, notes };
+        let best = if candidate.rejected.is_none() {
+            Some(0)
+        } else {
+            None
+        };
+        return SearchResult {
+            candidates: vec![candidate],
+            best,
+            notes,
+        };
     }
 
-    let scale_options: Vec<u32> = [40u32, 45, 50, 55, 59].into_iter().filter(|&s| s >= spec.target_precision_bits).collect();
-    let scale_options = if scale_options.is_empty() { vec![59] } else { scale_options };
+    let scale_options: Vec<u32> = [40u32, 45, 50, 55, 59]
+        .into_iter()
+        .filter(|&s| s >= spec.target_precision_bits)
+        .collect();
+    let scale_options = if scale_options.is_empty() {
+        vec![59]
+    } else {
+        scale_options
+    };
     if scale_options.len() == 1 && spec.target_precision_bits > 59 {
         notes.push(format!(
             "target_precision_bits={} exceeds what a single RNS limb can hold in this build (~59 bits); falling back to the largest available (59) — split precision across levels instead",
@@ -163,11 +180,27 @@ pub fn search(spec: &WorkloadSpec) -> SearchResult {
         }
     }
 
-    let accepted: Vec<usize> = candidates.iter().enumerate().filter(|(_, c)| c.rejected.is_none()).map(|(i, _)| i).collect();
+    let accepted: Vec<usize> = candidates
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.rejected.is_none())
+        .map(|(i, _)| i)
+        .collect();
 
     if !accepted.is_empty() {
-        let max_bytes = accepted.iter().filter_map(|&i| candidates[i].estimate.as_ref()).map(|e| e.estimated_ciphertext_bytes).max().unwrap_or(1).max(1);
-        let max_ns = accepted.iter().filter_map(|&i| candidates[i].keygen_encrypt_mul_ns).max().unwrap_or(1).max(1);
+        let max_bytes = accepted
+            .iter()
+            .filter_map(|&i| candidates[i].estimate.as_ref())
+            .map(|e| e.estimated_ciphertext_bytes)
+            .max()
+            .unwrap_or(1)
+            .max(1);
+        let max_ns = accepted
+            .iter()
+            .filter_map(|&i| candidates[i].keygen_encrypt_mul_ns)
+            .max()
+            .unwrap_or(1)
+            .max(1);
         let max_scale = scale_options.iter().copied().max().unwrap_or(1).max(1);
 
         notes.push(
@@ -186,9 +219,16 @@ pub fn search(spec: &WorkloadSpec) -> SearchResult {
         }
     }
 
-    let best = accepted.iter().copied().max_by(|&a, &b| candidates[a].score.total_cmp(&candidates[b].score));
+    let best = accepted
+        .iter()
+        .copied()
+        .max_by(|&a, &b| candidates[a].score.total_cmp(&candidates[b].score));
 
-    SearchResult { candidates, best, notes }
+    SearchResult {
+        candidates,
+        best,
+        notes,
+    }
 }
 
 pub fn render_text(result: &SearchResult) -> String {

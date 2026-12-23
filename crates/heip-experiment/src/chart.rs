@@ -16,11 +16,23 @@ pub fn render_bar_chart(samples: &[Sample]) -> String {
     if samples.is_empty() {
         return String::new();
     }
-    let max = samples.iter().map(|s| s.add_time_ns).max().unwrap_or(1).max(1);
+    let max = samples
+        .iter()
+        .map(|s| s.add_time_ns)
+        .max()
+        .unwrap_or(1)
+        .max(1);
     let mut out = String::from("add latency vs. vector_len\n");
     for s in samples {
-        let width = ((s.add_time_ns as f64 / max as f64) * 40.0).round().max(1.0) as usize;
-        out.push_str(&format!("n={:<6} | {} {}\n", s.vector_len, "#".repeat(width), fmt_ns(s.add_time_ns)));
+        let width = ((s.add_time_ns as f64 / max as f64) * 40.0)
+            .round()
+            .max(1.0) as usize;
+        out.push_str(&format!(
+            "n={:<6} | {} {}\n",
+            s.vector_len,
+            "#".repeat(width),
+            fmt_ns(s.add_time_ns)
+        ));
     }
     out
 }

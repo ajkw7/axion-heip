@@ -21,8 +21,14 @@ pub fn render_modulus_chain(trace: &Trace) -> String {
     for (i, step) in trace.steps.iter().enumerate() {
         let total = total_limbs(step);
         let remaining = remaining_limbs(step).min(total);
-        let bar: String = (0..total).map(|j| if j < remaining { '#' } else { '.' }).collect();
-        out.push_str(&format!("[{}] {:<14} [{bar}] {remaining}/{total}\n", i + 1, step.op));
+        let bar: String = (0..total)
+            .map(|j| if j < remaining { '#' } else { '.' })
+            .collect();
+        out.push_str(&format!(
+            "[{}] {:<14} [{bar}] {remaining}/{total}\n",
+            i + 1,
+            step.op
+        ));
     }
     out
 }

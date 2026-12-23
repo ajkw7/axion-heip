@@ -24,7 +24,8 @@ pub fn explore(levels_options: &[u32]) -> Vec<BootstrapExplorerPoint> {
     levels_options
         .iter()
         .map(|&levels| {
-            let build = Context::new_ckks_bootstrap(levels, [1, 1], SecurityLevel::Classic128, 1 << 12);
+            let build =
+                Context::new_ckks_bootstrap(levels, [1, 1], SecurityLevel::Classic128, 1 << 12);
             match build {
                 Ok(mut ctx) => {
                     let t = Instant::now();
@@ -36,10 +37,22 @@ pub fn explore(levels_options: &[u32]) -> Vec<BootstrapExplorerPoint> {
                             keygen_ns: t.elapsed().as_nanos() as u64,
                             failed: None,
                         },
-                        Err(e) => BootstrapExplorerPoint { levels_available_after_bootstrap: levels, total_mult_depth: 0, ring_dimension: 0, keygen_ns: 0, failed: Some(e.to_string()) },
+                        Err(e) => BootstrapExplorerPoint {
+                            levels_available_after_bootstrap: levels,
+                            total_mult_depth: 0,
+                            ring_dimension: 0,
+                            keygen_ns: 0,
+                            failed: Some(e.to_string()),
+                        },
                     }
                 }
-                Err(e) => BootstrapExplorerPoint { levels_available_after_bootstrap: levels, total_mult_depth: 0, ring_dimension: 0, keygen_ns: 0, failed: Some(e.to_string()) },
+                Err(e) => BootstrapExplorerPoint {
+                    levels_available_after_bootstrap: levels,
+                    total_mult_depth: 0,
+                    ring_dimension: 0,
+                    keygen_ns: 0,
+                    failed: Some(e.to_string()),
+                },
             }
         })
         .collect()
@@ -47,11 +60,23 @@ pub fn explore(levels_options: &[u32]) -> Vec<BootstrapExplorerPoint> {
 
 pub fn render_text(points: &[BootstrapExplorerPoint]) -> String {
     let mut out = String::from("bootstrapping parameter explorer (levels_available_after_bootstrap swept, level_budget=[1,1] fixed):\n");
-    out.push_str(&format!("{:<28} {:<12} {:<12} {}\n", "levels_after_bootstrap", "total_depth", "ring_dim", "keygen_us / error"));
+    out.push_str(&format!(
+        "{:<28} {:<12} {:<12} {}\n",
+        "levels_after_bootstrap", "total_depth", "ring_dim", "keygen_us / error"
+    ));
     for p in points {
         match &p.failed {
-            Some(e) => out.push_str(&format!("{:<28} FAILED: {e}\n", p.levels_available_after_bootstrap)),
-            None => out.push_str(&format!("{:<28} {:<12} {:<12} {:.1}\n", p.levels_available_after_bootstrap, p.total_mult_depth, p.ring_dimension, p.keygen_ns as f64 / 1000.0)),
+            Some(e) => out.push_str(&format!(
+                "{:<28} FAILED: {e}\n",
+                p.levels_available_after_bootstrap
+            )),
+            None => out.push_str(&format!(
+                "{:<28} {:<12} {:<12} {:.1}\n",
+                p.levels_available_after_bootstrap,
+                p.total_mult_depth,
+                p.ring_dimension,
+                p.keygen_ns as f64 / 1000.0
+            )),
         }
     }
     out

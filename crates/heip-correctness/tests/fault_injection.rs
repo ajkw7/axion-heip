@@ -10,9 +10,9 @@
 //! `heip-ffi`'s `cxx` bridge turns into a clean `Result::Err` — that's
 //! what every other test in this file exercises), but cross-context
 //! ciphertext mixing isn't guaranteed to be one of the validated cases,
-//! and deliberately triggering possible undefined behavior would risk
-//! crashing this entire test binary rather than demonstrating anything
-//! useful. "Unavailable backend" and "interrupted computation" fault
+//! so `heip-ffi` rejects it itself (see
+//! `incomplete_or_foreign_ciphertexts_are_rejected` in `heip-core`).
+//! "Unavailable backend" and "interrupted computation" fault
 //! modes are covered elsewhere (`heip-compiler`'s backend abstraction,
 //! resource-management work) rather than here.
 
@@ -49,7 +49,9 @@ fn corrupted_ciphertext_bytes_never_crash() {
                 let decrypt_result = ctx.decrypt_real(restored);
                 report(&format!("corrupted_byte_at_{offset_frac}"), &decrypt_result);
             }
-            Err(e) => println!("[corrupted_byte_at_{offset_frac}] rejected at deserialization: {e}"),
+            Err(e) => {
+                println!("[corrupted_byte_at_{offset_frac}] rejected at deserialization: {e}")
+            }
         }
         bytes[offset] = original; // restore for the next iteration
     }
@@ -89,23 +91,36 @@ fn missing_evaluation_key_is_reported_not_crashed() {
 
 #[test]
 fn insufficient_depth_is_reported_not_crashed() {
-    let mut ctx = Context::new(ContextParams::Ckks(CkksParams { mult_depth: 1, ..Preset::FastDemo.ckks() })).unwrap();
+    let mut ctx = Context::new(ContextParams::Ckks(CkksParams {
+        mult_depth: 1,
+        ..Preset::FastDemo.ckks()
+    }))
+    .unwrap();
     ctx.key_gen().unwrap();
     let ct = ctx.encrypt_real(&[1.0, 2.0, 3.0, 4.0]).unwrap();
 
     // depth 1 allows exactly one multiply; the second must fail cleanly,
     // not corrupt state or crash.
     let once = ctx.mul(&ct, &ct);
-    assert!(once.is_ok(), "the first multiply within budget should succeed");
+    assert!(
+        once.is_ok(),
+        "the first multiply within budget should succeed"
+    );
     let ct1 = once.unwrap();
     let twice = ctx.mul(&ct1, &ct1);
     report("multiply_beyond_mult_depth", &twice);
-    assert!(twice.is_err(), "exceeding mult_depth must be a clean Err, not silently wrong output or a crash");
+    assert!(
+        twice.is_err(),
+        "exceeding mult_depth must be a clean Err, not silently wrong output or a crash"
+    );
 
     // The context must still be usable afterward — a rejected op must
     // not leave anything corrupted for subsequent, valid calls.
     let recovery = ctx.add(&ct, &ct);
-    assert!(recovery.is_ok(), "context must remain usable after a rejected operation");
+    assert!(
+        recovery.is_ok(),
+        "context must remain usable after a rejected operation"
+    );
 }
 
 #[test]
@@ -118,7 +133,10 @@ fn bfv_accepts_a_non_prime_plaintext_modulus() {
     // doesn't gate context construction on it. A real fault-injection
     // finding either way — "expected to fail, didn't" is as worth knowing
     // as "failed as expected."
-    let result = Context::new(ContextParams::Bfv(IntSchemeParams { plaintext_modulus: 4, ..Preset::FastDemo.int_scheme() }));
+    let result = Context::new(ContextParams::Bfv(IntSchemeParams {
+        plaintext_modulus: 4,
+        ..Preset::FastDemo.int_scheme()
+    }));
     report("bfv_non_prime_plaintext_modulus", &result);
     assert!(result.is_ok(), "if this ever starts failing, OpenFHE's validation changed — update this test's expectation, don't just re-assert the old one");
 }
@@ -130,7 +148,10 @@ fn ckks_accepts_zero_batch_size() {
     // reasonable internally isn't verified here) — only that HEIP's own
     // wrapper doesn't independently validate this before handing it to
     // OpenFHE, and OpenFHE itself doesn't reject it either.
-    let result = Context::new(ContextParams::Ckks(CkksParams { batch_size: 0, ..Preset::FastDemo.ckks() }));
+    let result = Context::new(ContextParams::Ckks(CkksParams {
+        batch_size: 0,
+        ..Preset::FastDemo.ckks()
+    }));
     report("ckks_zero_batch_size", &result);
     assert!(result.is_ok(), "if this ever starts failing, update this test's expectation, don't just re-assert the old one");
 
@@ -140,6 +161,12 @@ fn ckks_accepts_zero_batch_size() {
     // wrapper by design, and heip-advisor is where pre-flight checks
     // live. Confirms that layering actually catches what Context::new
     // itself doesn't.
-    let zero_batch_params = ContextParams::Ckks(CkksParams { batch_size: 0, ..Preset::FastDemo.ckks() });
-    assert!(!heip_advisor::validate::is_valid(&zero_batch_params), "heip_advisor::validate should catch batch_size=0 even though Context::new doesn't");
+    let zero_batch_params = ContextParams::Ckks(CkksParams {
+        batch_size: 0,
+        ..Preset::FastDemo.ckks()
+    });
+    assert!(
+        !heip_advisor::validate::is_valid(&zero_batch_params),
+        "heip_advisor::validate should catch batch_size=0 even though Context::new doesn't"
+    );
 }

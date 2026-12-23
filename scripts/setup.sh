@@ -11,6 +11,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+OPENFHE_VERSION=v1.6.2 # keep in step with setup-windows.sh and .github/workflows
 
 if [ -t 1 ]; then
     BOLD=$'\033[1m'; DIM=$'\033[2m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'; RESET=$'\033[0m'
@@ -148,7 +149,7 @@ else
     ok "all base build tools present"
 fi
 
-say "Tauri GUI dependencies (heip-gui, examples/glass-tauri)"
+say "Tauri GUI dependencies (optional)"
 do_gui=0
 if [ "$NO_GUI" = 1 ]; then
     info "skipped (--no-gui)"
@@ -195,20 +196,28 @@ root="${OPENFHE_ROOT:-$HOME/.local/openfhe}"
 info "expected at: $root"
 
 if [ -d "$root/include/openfhe" ] && compgen -G "$root/lib/libOPENFHEcore*" >/dev/null 2>&1; then
-    ok "OpenFHE already installed at $root"
+    installed="$(sed -n 's/^set(PACKAGE_VERSION "\(.*\)")$/\1/p' "$root/lib/OpenFHE/OpenFHEConfigVersion.cmake" 2>/dev/null || true)"
+    if [ -z "$installed" ] || [ "v$installed" = "$OPENFHE_VERSION" ]; then
+        ok "OpenFHE already installed at $root"
+    else
+        warn "OpenFHE v$installed is installed at $root, but this project is built against $OPENFHE_VERSION"
+        info "to replace it, remove $root and run this script again"
+    fi
 else
     warn "OpenFHE not found at $root"
     if [ "$NO_OPENFHE" = 1 ]; then
         info "skipped (--no-openfhe)"
     elif [ "$CHECK_ONLY" = 1 ]; then
-        info "(--check) would clone, build, and install OpenFHE (~10-20 min)"
-    elif confirm "Clone, build, and install OpenFHE from source into $root now? This takes roughly 10-20 minutes"; then
+        info "(--check) would clone, build, and install OpenFHE $OPENFHE_VERSION (~10-20 min)"
+    elif confirm "Clone, build, and install OpenFHE $OPENFHE_VERSION from source into $root now? This takes roughly 10-20 minutes"; then
         src_dir="$HOME/src/openfhe-development"
         mkdir -p "$HOME/src"
         if [ -d "$src_dir/.git" ]; then
             info "reusing existing clone at $src_dir"
+            git -C "$src_dir" fetch --depth 1 origin "refs/tags/$OPENFHE_VERSION:refs/tags/$OPENFHE_VERSION"
+            git -C "$src_dir" checkout --detach "$OPENFHE_VERSION"
         else
-            git clone --depth 1 https://github.com/openfheorg/openfhe-development.git "$src_dir"
+            git clone --depth 1 --branch "$OPENFHE_VERSION" https://github.com/openfheorg/openfhe-development.git "$src_dir"
         fi
         mkdir -p "$src_dir/build"
         (

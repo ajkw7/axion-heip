@@ -25,7 +25,13 @@ pub struct RelinAnalysis {
 /// key generation) and confirms real ciphertext size stays flat across a
 /// multiply — i.e. relin is actually happening, not just claimed.
 pub fn analyze(mult_depth: u32, security_level: SecurityLevel) -> Result<RelinAnalysis> {
-    let mut ctx = Context::new(ContextParams::Ckks(CkksParams { mult_depth: mult_depth.max(1), scale_mod_size: 50, batch_size: 8, security_level, ring_dim: 0 }))?;
+    let mut ctx = Context::new(ContextParams::Ckks(CkksParams {
+        mult_depth: mult_depth.max(1),
+        scale_mod_size: 50,
+        batch_size: 8,
+        security_level,
+        ring_dim: 0,
+    }))?;
 
     let t = Instant::now();
     ctx.key_gen()?;
@@ -36,7 +42,12 @@ pub fn analyze(mult_depth: u32, security_level: SecurityLevel) -> Result<RelinAn
     let product = ctx.mul(&ct, &ct)?;
     let post_mul_ciphertext_bytes = product.serialized_size()? as u64;
 
-    Ok(RelinAnalysis { mult_depth, keygen_ns, fresh_ciphertext_bytes, post_mul_ciphertext_bytes })
+    Ok(RelinAnalysis {
+        mult_depth,
+        keygen_ns,
+        fresh_ciphertext_bytes,
+        post_mul_ciphertext_bytes,
+    })
 }
 
 pub fn render_text(a: &RelinAnalysis) -> String {

@@ -9,6 +9,9 @@ description = "Safe, ergonomic homomorphic-encryption API layer for the Homomorp
 heip-ffi = { path = "../heip-ffi" }
 cxx = "1"
 thiserror = "1"
+hmac = { version = "0.13", features = ["zeroize"] }
+sha2 = { version = "0.11", features = ["zeroize"] }
+zeroize = "1"
 
 [build-dependencies]
 heip-build-common = { path = "../heip-build-common" }

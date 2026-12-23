@@ -136,7 +136,14 @@ pub fn render_markdown(ops: &[OperationDoc]) -> String {
     for op in ops {
         out.push_str(&format!("## `{}`\n\n{}\n\n", op.name, op.description));
         out.push_str("| Field | Value |\n|---|---|\n");
-        out.push_str(&format!("| Supported schemes | {} |\n", op.supported_schemes.iter().map(|s| scheme_label(*s)).collect::<Vec<_>>().join(", ")));
+        out.push_str(&format!(
+            "| Supported schemes | {} |\n",
+            op.supported_schemes
+                .iter()
+                .map(|s| scheme_label(*s))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
         out.push_str(&format!("| Required keys | {} |\n", op.required_keys));
         out.push_str(&format!("| Depth cost | {} |\n", op.depth_cost));
         out.push_str(&format!("| Rotation cost | {} |\n", op.rotation_cost));

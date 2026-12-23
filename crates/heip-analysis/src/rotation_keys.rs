@@ -10,7 +10,11 @@ fn parse_rotate_index(op: &str) -> Option<i32> {
 /// pipeline interactively and it worked" to "here's the minimal key set a
 /// production run of this exact circuit needs".
 pub fn required_rotation_indices(trace: &Trace) -> Vec<i32> {
-    let mut indices: Vec<i32> = trace.steps.iter().filter_map(|s| parse_rotate_index(&s.op)).collect();
+    let mut indices: Vec<i32> = trace
+        .steps
+        .iter()
+        .filter_map(|s| parse_rotate_index(&s.op))
+        .collect();
     indices.sort_unstable();
     indices.dedup();
     indices

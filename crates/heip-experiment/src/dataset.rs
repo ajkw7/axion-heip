@@ -49,13 +49,20 @@ pub fn load_csv(path: &str) -> Result<Dataset> {
 
     let first = match lines.next() {
         Some(l) => l,
-        None => return Err(ExperimentError::InvalidSpec(format!("{path}: empty CSV file"))),
+        None => {
+            return Err(ExperimentError::InvalidSpec(format!(
+                "{path}: empty CSV file"
+            )))
+        }
     };
     let first_fields: Vec<&str> = first.split(',').map(|s| s.trim()).collect();
     let first_is_header = first_fields.iter().any(|f| f.parse::<f64>().is_err());
 
-    let column_names: Vec<String> =
-        if first_is_header { first_fields.iter().map(|s| s.to_string()).collect() } else { (0..first_fields.len()).map(|i| format!("col{i}")).collect() };
+    let column_names: Vec<String> = if first_is_header {
+        first_fields.iter().map(|s| s.to_string()).collect()
+    } else {
+        (0..first_fields.len()).map(|i| format!("col{i}")).collect()
+    };
 
     let mut rows = Vec::new();
     if !first_is_header {
@@ -70,11 +77,20 @@ pub fn load_csv(path: &str) -> Result<Dataset> {
 fn parse_csv_row(path: &str, expected: usize, line: &str) -> Result<Vec<f64>> {
     let fields: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
     if fields.len() != expected {
-        return Err(ExperimentError::InvalidSpec(format!("{path}: row has {} fields, expected {expected}: {line}", fields.len())));
+        return Err(ExperimentError::InvalidSpec(format!(
+            "{path}: row has {} fields, expected {expected}: {line}",
+            fields.len()
+        )));
     }
     fields
         .iter()
-        .map(|f| f.parse::<f64>().map_err(|_| ExperimentError::InvalidSpec(format!("{path}: non-numeric field '{f}' in row: {line}"))))
+        .map(|f| {
+            f.parse::<f64>().map_err(|_| {
+                ExperimentError::InvalidSpec(format!(
+                    "{path}: non-numeric field '{f}' in row: {line}"
+                ))
+            })
+        })
         .collect()
 }
 
@@ -86,7 +102,9 @@ pub fn load_json(path: &str) -> Result<Dataset> {
     let num_columns = rows.first().map(|r| r.len()).unwrap_or(0);
     for r in &rows {
         if r.len() != num_columns {
-            return Err(ExperimentError::InvalidSpec(format!("{path}: inconsistent row lengths")));
+            return Err(ExperimentError::InvalidSpec(format!(
+                "{path}: inconsistent row lengths"
+            )));
         }
     }
     let column_names = (0..num_columns).map(|i| format!("col{i}")).collect();
@@ -97,9 +115,16 @@ pub fn load_json(path: &str) -> Result<Dataset> {
 /// elsewhere in HEIP — no external `rand` dependency), values in `[0, 10)`.
 pub fn synthetic(num_features: usize, num_samples: usize, seed: u64) -> Dataset {
     let rows = (0..num_samples)
-        .map(|r| (0..num_features).map(|c| splitmix64_unit(seed, (r * num_features + c) as u64) * 10.0).collect())
+        .map(|r| {
+            (0..num_features)
+                .map(|c| splitmix64_unit(seed, (r * num_features + c) as u64) * 10.0)
+                .collect()
+        })
         .collect();
-    Dataset { rows, column_names: (0..num_features).map(|i| format!("col{i}")).collect() }
+    Dataset {
+        rows,
+        column_names: (0..num_features).map(|i| format!("col{i}")).collect(),
+    }
 }
 
 /// z-score normalization per column: `(x - mean) / stddev`. Columns with
@@ -130,7 +155,11 @@ pub fn normalize_zscore(ds: &mut Dataset) -> PreprocessStep {
         name: "normalize_zscore".to_string(),
         description: format!(
             "means={means:.3?} stddevs={stddevs:.3?}{}",
-            if zero_variance.is_empty() { String::new() } else { format!(" (columns {zero_variance:?} had zero variance, left unchanged)") }
+            if zero_variance.is_empty() {
+                String::new()
+            } else {
+                format!(" (columns {zero_variance:?} had zero variance, left unchanged)")
+            }
         ),
     }
 }
@@ -155,7 +184,10 @@ pub fn scale_minmax(ds: &mut Dataset) -> PreprocessStep {
             }
         }
     }
-    PreprocessStep { name: "scale_minmax".to_string(), description: format!("mins={mins:.3?} maxs={maxs:.3?}") }
+    PreprocessStep {
+        name: "scale_minmax".to_string(),
+        description: format!("mins={mins:.3?} maxs={maxs:.3?}"),
+    }
 }
 
 /// Rounds every value to `decimals` decimal places — a simple quantization
@@ -167,12 +199,18 @@ pub fn quantize(ds: &mut Dataset, decimals: u32) -> PreprocessStep {
             *v = (*v * factor).round() / factor;
         }
     }
-    PreprocessStep { name: "quantize".to_string(), description: format!("rounded to {decimals} decimal place(s)") }
+    PreprocessStep {
+        name: "quantize".to_string(),
+        description: format!("rounded to {decimals} decimal place(s)"),
+    }
 }
 
 /// Splits rows into fixed-size batches (the last batch may be smaller).
 pub fn batch(ds: &Dataset, batch_size: usize) -> Vec<Vec<Vec<f64>>> {
-    ds.rows.chunks(batch_size.max(1)).map(|c| c.to_vec()).collect()
+    ds.rows
+        .chunks(batch_size.max(1))
+        .map(|c| c.to_vec())
+        .collect()
 }
 
 /// Deterministic (seeded) shuffle followed by a train/test split at
@@ -187,8 +225,14 @@ pub fn train_test_split(ds: &Dataset, train_fraction: f64, seed: u64) -> (Datase
     }
     let split_at = ((ds.rows.len() as f64) * train_fraction).round() as usize;
     let (train_idx, test_idx) = indices.split_at(split_at.min(indices.len()));
-    let train = Dataset { rows: train_idx.iter().map(|&i| ds.rows[i].clone()).collect(), column_names: ds.column_names.clone() };
-    let test = Dataset { rows: test_idx.iter().map(|&i| ds.rows[i].clone()).collect(), column_names: ds.column_names.clone() };
+    let train = Dataset {
+        rows: train_idx.iter().map(|&i| ds.rows[i].clone()).collect(),
+        column_names: ds.column_names.clone(),
+    };
+    let test = Dataset {
+        rows: test_idx.iter().map(|&i| ds.rows[i].clone()).collect(),
+        column_names: ds.column_names.clone(),
+    };
     (train, test)
 }
 
@@ -206,15 +250,24 @@ mod tests {
 
     #[test]
     fn normalize_zscore_produces_zero_mean_unit_variance() {
-        let mut ds = Dataset { rows: vec![vec![1.0], vec![2.0], vec![3.0], vec![4.0]], column_names: vec!["x".to_string()] };
+        let mut ds = Dataset {
+            rows: vec![vec![1.0], vec![2.0], vec![3.0], vec![4.0]],
+            column_names: vec!["x".to_string()],
+        };
         normalize_zscore(&mut ds);
         let mean: f64 = ds.rows.iter().map(|r| r[0]).sum::<f64>() / ds.rows.len() as f64;
-        assert!(mean.abs() < 1e-9, "expected ~0 mean after z-score normalization, got {mean}");
+        assert!(
+            mean.abs() < 1e-9,
+            "expected ~0 mean after z-score normalization, got {mean}"
+        );
     }
 
     #[test]
     fn scale_minmax_bounds_values_to_unit_interval() {
-        let mut ds = Dataset { rows: vec![vec![10.0], vec![20.0], vec![30.0]], column_names: vec!["x".to_string()] };
+        let mut ds = Dataset {
+            rows: vec![vec![10.0], vec![20.0], vec![30.0]],
+            column_names: vec!["x".to_string()],
+        };
         scale_minmax(&mut ds);
         assert!((ds.rows[0][0] - 0.0).abs() < 1e-9);
         assert!((ds.rows[2][0] - 1.0).abs() < 1e-9);

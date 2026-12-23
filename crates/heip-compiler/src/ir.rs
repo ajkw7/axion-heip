@@ -51,7 +51,11 @@ impl HeirGraph {
     }
 
     pub fn children_of(&self, id: usize) -> Vec<usize> {
-        self.nodes.iter().filter(|n| n.inputs.contains(&id)).map(|n| n.id).collect()
+        self.nodes
+            .iter()
+            .filter(|n| n.inputs.contains(&id))
+            .map(|n| n.id)
+            .collect()
     }
 
     /// Topological order via Kahn's algorithm — every backend walks the
@@ -68,7 +72,9 @@ impl HeirGraph {
     /// occurrence count avoids that.
     pub fn topo_order(&self) -> Vec<usize> {
         let mut in_degree: Vec<usize> = self.nodes.iter().map(|n| n.inputs.len()).collect();
-        let mut ready: Vec<usize> = (0..self.nodes.len()).filter(|&i| in_degree[i] == 0).collect();
+        let mut ready: Vec<usize> = (0..self.nodes.len())
+            .filter(|&i| in_degree[i] == 0)
+            .collect();
         let mut order = Vec::with_capacity(self.nodes.len());
         while let Some(n) = ready.pop() {
             order.push(n);
@@ -95,7 +101,12 @@ impl HeirGraph {
         let mut depth_at: HashMap<usize, u32> = HashMap::new();
         for &id in &self.topo_order() {
             let node = self.node(id);
-            let parent_max = node.inputs.iter().map(|p| *depth_at.get(p).unwrap_or(&0)).max().unwrap_or(0);
+            let parent_max = node
+                .inputs
+                .iter()
+                .map(|p| *depth_at.get(p).unwrap_or(&0))
+                .max()
+                .unwrap_or(0);
             let own_cost = match node.op {
                 HeirOp::Multiply | HeirOp::MultiplyPlain(_) => 1,
                 _ => 0,
@@ -128,7 +139,10 @@ impl HeirGraph {
         let mut out = String::from("HEIR graph:\n");
         for n in &self.nodes {
             let marker = if n.id == self.output { " [OUTPUT]" } else { "" };
-            out.push_str(&format!("  node[{}] {:?} inputs={:?}{marker}\n", n.id, n.op, n.inputs));
+            out.push_str(&format!(
+                "  node[{}] {:?} inputs={:?}{marker}\n",
+                n.id, n.op, n.inputs
+            ));
         }
         out
     }
@@ -224,12 +238,19 @@ impl Builder {
             }
             let new_id = new_nodes.len();
             remap.insert(old_id, new_id);
-            new_nodes.push(HeirNode { id: new_id, op: node.op, inputs: node.inputs });
+            new_nodes.push(HeirNode {
+                id: new_id,
+                op: node.op,
+                inputs: node.inputs,
+            });
         }
         for node in new_nodes.iter_mut() {
             node.inputs = node.inputs.iter().map(|old| remap[old]).collect();
         }
 
-        HeirGraph { nodes: new_nodes, output: remap[&output] }
+        HeirGraph {
+            nodes: new_nodes,
+            output: remap[&output],
+        }
     }
 }

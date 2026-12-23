@@ -26,7 +26,8 @@ pub fn random_ops(seed: u64, len: usize, batch_size: usize) -> Vec<RandomOp> {
             if r < 0.34 {
                 RandomOp::MulSelf
             } else if r < 0.67 && batch_size > 1 {
-                let shift = 1 + (splitmix64_unit(seed, i as u64 * 3 + 1) * (batch_size - 1) as f64) as i32;
+                let shift =
+                    1 + (splitmix64_unit(seed, i as u64 * 3 + 1) * (batch_size - 1) as f64) as i32;
                 RandomOp::Rotate(shift)
             } else {
                 RandomOp::AddSelf
@@ -39,15 +40,26 @@ pub fn random_ops(seed: u64, len: usize, batch_size: usize) -> Vec<RandomOp> {
 /// the number of `MulSelf`s in `ops`, so nothing runs out of depth) and
 /// returns `(decrypted, expected_plaintext)` for the first slot.
 pub fn run_random_circuit(seed: u64, ops: &[RandomOp], batch_size: usize) -> Result<(f64, f64)> {
-    let mult_depth = ops.iter().filter(|op| matches!(op, RandomOp::MulSelf)).count() as u32;
-    let mut ctx = Context::new(ContextParams::Ckks(CkksParams { mult_depth: mult_depth.max(1), scale_mod_size: 50, batch_size: batch_size as u32, security_level: SecurityLevel::Classic128, ring_dim: 0 }))?;
+    let mult_depth = ops
+        .iter()
+        .filter(|op| matches!(op, RandomOp::MulSelf))
+        .count() as u32;
+    let mut ctx = Context::new(ContextParams::Ckks(CkksParams {
+        mult_depth: mult_depth.max(1),
+        scale_mod_size: 50,
+        batch_size: batch_size as u32,
+        security_level: SecurityLevel::Classic128,
+        ring_dim: 0,
+    }))?;
     ctx.key_gen()?;
     if ops.iter().any(|op| matches!(op, RandomOp::Rotate(_))) {
         let indices: Vec<i32> = (1..batch_size as i32).collect();
         ctx.gen_rotation_keys(&indices)?;
     }
 
-    let mut values: Vec<f64> = (0..batch_size).map(|i| crate::splitmix64_range(seed, 1000 + i as u64, 0.1, 2.0)).collect();
+    let mut values: Vec<f64> = (0..batch_size)
+        .map(|i| crate::splitmix64_range(seed, 1000 + i as u64, 0.1, 2.0))
+        .collect();
     let mut ct = ctx.encrypt_real(&values)?;
 
     for op in ops {
@@ -93,5 +105,10 @@ pub fn random_ckks_params(seed: u64) -> RandomCkksParams {
         1 => SecurityLevel::Classic192,
         _ => SecurityLevel::Classic256,
     };
-    RandomCkksParams { mult_depth, scale_mod_size, batch_size, security_level }
+    RandomCkksParams {
+        mult_depth,
+        scale_mod_size,
+        batch_size,
+        security_level,
+    }
 }

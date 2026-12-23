@@ -20,14 +20,23 @@ use heip_core::{Ciphertext, Context, Result};
 pub fn covariance_plaintext(x: &[f64], y: &[f64]) -> f64 {
     let mean_x = crate::mean_plaintext(x);
     let mean_y = crate::mean_plaintext(y);
-    x.iter().zip(y).map(|(xi, yi)| (xi - mean_x) * (yi - mean_y)).sum::<f64>() / x.len() as f64
+    x.iter()
+        .zip(y)
+        .map(|(xi, yi)| (xi - mean_x) * (yi - mean_y))
+        .sum::<f64>()
+        / x.len() as f64
 }
 
 /// `cov(x,y) = mean(x*y) - mean(x)*mean(y)`, computed as one
 /// `dot_product(x,y)` (for `sum(x*y)`) plus the existing `mean_encrypted`
 /// machinery for each side. Costs 2 multiplicative levels: 1 for the
 /// `dot_product`, 1 more for the final `mean(x)*mean(y)` multiply.
-pub fn covariance_encrypted(ctx: &Context, x_ct: &Ciphertext, y_ct: &Ciphertext, n: usize) -> Result<Ciphertext> {
+pub fn covariance_encrypted(
+    ctx: &Context,
+    x_ct: &Ciphertext,
+    y_ct: &Ciphertext,
+    n: usize,
+) -> Result<Ciphertext> {
     if n == 0 {
         return Err(heip_core::HeipError::InvalidParameter(
             "covariance_encrypted requires n >= 1".to_string(),
@@ -58,8 +67,17 @@ pub struct CorrelationParts {
 
 /// The three encrypted quantities correlation needs; combine them after
 /// decrypting: `cov / (var_x.sqrt() * var_y.sqrt())`.
-pub fn correlation_parts_encrypted(ctx: &Context, x_ct: &Ciphertext, y_ct: &Ciphertext, n: usize) -> Result<CorrelationParts> {
-    Ok(CorrelationParts { covariance_ct: covariance_encrypted(ctx, x_ct, y_ct, n)?, variance_x_ct: crate::variance_encrypted(ctx, x_ct, n)?, variance_y_ct: crate::variance_encrypted(ctx, y_ct, n)? })
+pub fn correlation_parts_encrypted(
+    ctx: &Context,
+    x_ct: &Ciphertext,
+    y_ct: &Ciphertext,
+    n: usize,
+) -> Result<CorrelationParts> {
+    Ok(CorrelationParts {
+        covariance_ct: covariance_encrypted(ctx, x_ct, y_ct, n)?,
+        variance_x_ct: crate::variance_encrypted(ctx, x_ct, n)?,
+        variance_y_ct: crate::variance_encrypted(ctx, y_ct, n)?,
+    })
 }
 
 /// Finishes the ratio after the caller has decrypted `CorrelationParts`'
@@ -81,7 +99,12 @@ pub fn rank_plaintext(values: &[f64], index: usize) -> f64 {
 /// to 0 otherwise, and ~0.5 at a tie — summing approximates a count.
 /// Real HE work: `values.len()` polynomial evaluations, each costing the
 /// same depth as `database::soft_filter_encrypted`'s (5 levels).
-pub fn rank_approx_encrypted(ctx: &Context, values_ct: &[Ciphertext], index: usize, steepness: f64) -> Result<Ciphertext> {
+pub fn rank_approx_encrypted(
+    ctx: &Context,
+    values_ct: &[Ciphertext],
+    index: usize,
+    steepness: f64,
+) -> Result<Ciphertext> {
     let target_ct = values_ct.get(index).ok_or_else(|| {
         heip_core::HeipError::InvalidParameter(format!(
             "rank index {index} out of bounds for {} ciphertexts",
@@ -102,7 +125,9 @@ pub fn rank_approx_encrypted(ctx: &Context, values_ct: &[Ciphertext], index: usi
             None => indicator_ct,
         });
     }
-    acc.ok_or_else(|| heip_core::HeipError::InvalidParameter("need at least 2 values to rank".to_string()))
+    acc.ok_or_else(|| {
+        heip_core::HeipError::InvalidParameter("need at least 2 values to rank".to_string())
+    })
 }
 
 #[cfg(test)]
@@ -111,7 +136,11 @@ mod tests {
     use heip_core::{CkksParams, ContextParams, Preset};
 
     fn test_ctx(mult_depth: u32) -> Context {
-        let mut ctx = Context::new(ContextParams::Ckks(CkksParams { mult_depth, ..Preset::DeepCircuit.ckks() })).unwrap();
+        let mut ctx = Context::new(ContextParams::Ckks(CkksParams {
+            mult_depth,
+            ..Preset::DeepCircuit.ckks()
+        }))
+        .unwrap();
         ctx.key_gen().unwrap();
         ctx
     }
@@ -126,8 +155,15 @@ mod tests {
         let y = vec![2.0, 1.0, 4.0, 3.0];
         let x_ct = ctx.encrypt_real(&x).unwrap();
         let y_ct = ctx.encrypt_real(&y).unwrap();
-        let result = ctx.decrypt_real(&covariance_encrypted(&ctx, &x_ct, &y_ct, x.len()).unwrap()).unwrap();
-        assert!((result[0] - covariance_plaintext(&x, &y)).abs() < 1e-6, "got {} expected {}", result[0], covariance_plaintext(&x, &y));
+        let result = ctx
+            .decrypt_real(&covariance_encrypted(&ctx, &x_ct, &y_ct, x.len()).unwrap())
+            .unwrap();
+        assert!(
+            (result[0] - covariance_plaintext(&x, &y)).abs() < 1e-6,
+            "got {} expected {}",
+            result[0],
+            covariance_plaintext(&x, &y)
+        );
     }
 
     #[test]
@@ -142,14 +178,21 @@ mod tests {
         let var_x = ctx.decrypt_real(&parts.variance_x_ct).unwrap()[0];
         let var_y = ctx.decrypt_real(&parts.variance_y_ct).unwrap()[0];
         let correlation = finish_correlation(cov, var_x, var_y);
-        assert!((correlation - correlation_plaintext(&x, &y)).abs() < 1e-4, "got {correlation} expected {}", correlation_plaintext(&x, &y));
+        assert!(
+            (correlation - correlation_plaintext(&x, &y)).abs() < 1e-4,
+            "got {correlation} expected {}",
+            correlation_plaintext(&x, &y)
+        );
     }
 
     #[test]
     fn rank_approximation_orders_values_correctly() {
         let ctx = test_ctx(5);
         let values = [30.0, 10.0, 40.0, 20.0];
-        let values_ct: Vec<Ciphertext> = values.iter().map(|&v| ctx.encrypt_real(&[v]).unwrap()).collect();
+        let values_ct: Vec<Ciphertext> = values
+            .iter()
+            .map(|&v| ctx.encrypt_real(&[v]).unwrap())
+            .collect();
 
         // steepness=1.0 on raw values up to 30 apart would push
         // steepness*diff well outside the sigmoid polynomial's valid fit

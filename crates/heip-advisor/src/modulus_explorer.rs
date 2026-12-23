@@ -38,8 +38,18 @@ pub struct ModulusChainExplanation {
 /// a real context to get the real ring dimension/security/ciphertext size
 /// OpenFHE would actually pick — not an independently-computed estimate
 /// that could drift from reality.
-pub fn explain_ckks(mult_depth: u32, scale_mod_size: u32, security_level: SecurityLevel) -> Result<ModulusChainExplanation> {
-    let ctx = Context::new(ContextParams::Ckks(CkksParams { mult_depth, scale_mod_size, batch_size: 8, security_level, ring_dim: 0 }))?;
+pub fn explain_ckks(
+    mult_depth: u32,
+    scale_mod_size: u32,
+    security_level: SecurityLevel,
+) -> Result<ModulusChainExplanation> {
+    let ctx = Context::new(ContextParams::Ckks(CkksParams {
+        mult_depth,
+        scale_mod_size,
+        batch_size: 8,
+        security_level,
+        ring_dim: 0,
+    }))?;
     let est = ctx.estimate();
 
     let total_limbs = mult_depth + 2;
@@ -51,7 +61,11 @@ pub fn explain_ckks(mult_depth: u32, scale_mod_size: u32, security_level: Securi
             index: i,
             approx_bits: scale_mod_size,
             cumulative_bits: scale_mod_size * (i + 1),
-            consumed_by_level: if i < mult_depth { Some(mult_depth - i) } else { None },
+            consumed_by_level: if i < mult_depth {
+                Some(mult_depth - i)
+            } else {
+                None
+            },
         })
         .collect();
 
@@ -71,16 +85,27 @@ pub fn render_text(e: &ModulusChainExplanation) -> String {
     let mut out = format!(
         "modulus chain: mult_depth={} scale_mod_size={} -> {} limbs, ~{} total modulus bits\n\
          real (measured): ring_dimension={} security_bits={} fresh_ciphertext≈{}B\n\n",
-        e.mult_depth, e.scale_mod_size, e.total_limbs, e.total_modulus_bits, e.ring_dimension, e.security_bits, e.fresh_ciphertext_bytes
+        e.mult_depth,
+        e.scale_mod_size,
+        e.total_limbs,
+        e.total_modulus_bits,
+        e.ring_dimension,
+        e.security_bits,
+        e.fresh_ciphertext_bytes
     );
-    out.push_str(&format!("{:<6} {:<12} {:<16} {}\n", "limb", "~bits", "cumulative_bits", "consumed by rescale at level"));
+    out.push_str(&format!(
+        "{:<6} {:<12} {:<16} {}\n",
+        "limb", "~bits", "cumulative_bits", "consumed by rescale at level"
+    ));
     for l in &e.limbs {
         out.push_str(&format!(
             "{:<6} {:<12} {:<16} {}\n",
             l.index,
             l.approx_bits,
             l.cumulative_bits,
-            l.consumed_by_level.map(|lvl| lvl.to_string()).unwrap_or_else(|| "never (base limbs)".to_string())
+            l.consumed_by_level
+                .map(|lvl| lvl.to_string())
+                .unwrap_or_else(|| "never (base limbs)".to_string())
         ));
     }
     out.push_str(

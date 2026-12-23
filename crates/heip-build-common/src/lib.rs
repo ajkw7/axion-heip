@@ -17,10 +17,13 @@ pub fn openfhe_root() -> PathBuf {
     if let Ok(root) = env::var("OPENFHE_ROOT") {
         return PathBuf::from(root);
     }
-    let home_var = if target_is_windows() { "USERPROFILE" } else { "HOME" };
-    let home = env::var(home_var).unwrap_or_else(|_| {
-        panic!("{home_var} not set; pass OPENFHE_ROOT explicitly")
-    });
+    let home_var = if target_is_windows() {
+        "USERPROFILE"
+    } else {
+        "HOME"
+    };
+    let home = env::var(home_var)
+        .unwrap_or_else(|_| panic!("{home_var} not set; pass OPENFHE_ROOT explicitly"));
     PathBuf::from(home).join(".local").join("openfhe")
 }
 

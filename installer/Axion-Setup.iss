@@ -46,7 +46,7 @@ Name: "custom"; Description: "Custom"; Flags: iscustom
 
 [Components]
 Name: "tools"; Description: "Base build tools (git, gcc/g++, make, cmake, pkg-config) inside WSL"; Types: full compact custom; Flags: fixed
-Name: "gui"; Description: "Tauri GUI dependencies (GTK3 / WebKitGTK dev headers) inside WSL - needed for heip-gui and examples\glass-tauri; skip if you only need heip-server"; Types: full
+Name: "gui"; Description: "Tauri GUI dependencies (GTK3 / WebKitGTK dev headers) inside WSL - optional; no crate in this repository uses Tauri any more"; Types: full
 Name: "openfhe"; Description: "Build and install OpenFHE from source into ~/.local/openfhe inside WSL - required by every crate except heip-gui; takes roughly 10-20 minutes"; Types: full
 Name: "build"; Description: "Run 'cargo build --workspace' in WSL once setup finishes, to confirm everything builds"; Types: full
 Name: "launch"; Description: "Start heip-server in WSL and build heip-gui natively on Windows (WebView2) once setup finishes"; Types: full

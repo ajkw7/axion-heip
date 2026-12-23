@@ -39,7 +39,10 @@ pub fn render_text(items: &[PrivacyItem]) -> String {
         out.push_str(&format!("✓ {}\n    {}\n", i.item, i.note));
     }
     out.push_str("\nPotentially observable\n───────────────────────\n");
-    for i in items.iter().filter(|i| i.category == Category::PotentiallyObservable) {
+    for i in items
+        .iter()
+        .filter(|i| i.category == Category::PotentiallyObservable)
+    {
         out.push_str(&format!("⚠ {}\n    {}\n", i.item, i.note));
     }
     out

@@ -36,7 +36,11 @@ pub fn analyze(trace: &Trace) -> WorkloadAnalysis {
     let multiplications = trace.multiplication_count;
     let rotations = trace.rotation_count;
     let bootstraps = trace.bootstrap_count;
-    let additions = trace.steps.iter().filter(|s| s.op == "add" || s.op == "sub").count() as u32;
+    let additions = trace
+        .steps
+        .iter()
+        .filter(|s| s.op == "add" || s.op == "sub")
+        .count() as u32;
     let depth = trace.steps.iter().map(|s| s.level_after).max().unwrap_or(0);
     let estimated_ciphertexts = trace.steps.iter().filter(|s| s.op != "decrypt").count();
 
@@ -47,9 +51,16 @@ pub fn analyze(trace: &Trace) -> WorkloadAnalysis {
         warnings.push("✓ Rotation count reasonable relative to multiplications".to_string());
     }
 
-    let total_bytes: u64 = trace.steps.iter().map(|s| s.ciphertext_size_bytes as u64).sum();
+    let total_bytes: u64 = trace
+        .steps
+        .iter()
+        .map(|s| s.ciphertext_size_bytes as u64)
+        .sum();
     if total_bytes > 50 * 1024 * 1024 {
-        warnings.push(format!("⚠ Memory-heavy: ciphertexts across this trace total ≈{:.1} MB", total_bytes as f64 / (1024.0 * 1024.0)));
+        warnings.push(format!(
+            "⚠ Memory-heavy: ciphertexts across this trace total ≈{:.1} MB",
+            total_bytes as f64 / (1024.0 * 1024.0)
+        ));
     } else {
         warnings.push("✓ Ciphertext memory footprint modest".to_string());
     }
@@ -58,7 +69,10 @@ pub fn analyze(trace: &Trace) -> WorkloadAnalysis {
         if last.remaining_depth == 0 {
             warnings.push("⚠ Depth exhausted by the end of this trace — any further multiplication needs a bootstrap first".to_string());
         } else {
-            warnings.push(format!("✓ Depth acceptable: {} of {} levels remaining", last.remaining_depth, last.mult_depth));
+            warnings.push(format!(
+                "✓ Depth acceptable: {} of {} levels remaining",
+                last.remaining_depth, last.mult_depth
+            ));
         }
     }
     if bootstraps > 0 {
@@ -74,7 +88,16 @@ pub fn analyze(trace: &Trace) -> WorkloadAnalysis {
         "CKKS is approximate — see each step's estimated_precision_bits/estimated_noise_bits, not exact arithmetic like BFV/BGV".to_string(),
     ];
 
-    WorkloadAnalysis { multiplications, rotations, additions, depth, bootstraps, estimated_ciphertexts, warnings, reality_check }
+    WorkloadAnalysis {
+        multiplications,
+        rotations,
+        additions,
+        depth,
+        bootstraps,
+        estimated_ciphertexts,
+        warnings,
+        reality_check,
+    }
 }
 
 pub fn render_text(w: &WorkloadAnalysis) -> String {
@@ -84,7 +107,10 @@ pub fn render_text(w: &WorkloadAnalysis) -> String {
     out.push_str(&format!("Additions               {}\n", w.additions));
     out.push_str(&format!("Depth                   {}\n", w.depth));
     out.push_str(&format!("Bootstrapping           {}\n", w.bootstraps));
-    out.push_str(&format!("Estimated ciphertexts   {}\n", w.estimated_ciphertexts));
+    out.push_str(&format!(
+        "Estimated ciphertexts   {}\n",
+        w.estimated_ciphertexts
+    ));
     out.push_str("\nPotential bottlenecks\n────────────────────────\n");
     for line in &w.warnings {
         out.push_str(&format!("{line}\n"));

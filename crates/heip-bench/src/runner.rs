@@ -35,7 +35,12 @@ fn mean_ns(total: Duration, iterations: u32) -> u64 {
 /// `Context::rotate` wraps around exactly `vector_len`, matching how
 /// `Context::matvec` needs it — see that method's docs). For BFV/BGV,
 /// `vector_len` is used as-is.
-pub fn run_sample(scheme: SchemeKind, preset: Preset, vector_len: usize, iterations: u32) -> Result<Sample> {
+pub fn run_sample(
+    scheme: SchemeKind,
+    preset: Preset,
+    vector_len: usize,
+    iterations: u32,
+) -> Result<Sample> {
     if iterations == 0 {
         return Err(heip_core::HeipError::InvalidParameter(
             "iterations must be at least 1".to_string(),
@@ -83,8 +88,14 @@ pub fn run_sample(scheme: SchemeKind, preset: Preset, vector_len: usize, iterati
     let (dot_total, _) = time_n(iterations, || ctx.dot_product(&ct_a, &ct_b))?;
 
     let total_ops = iterations as f64 * 6.0;
-    let total_time = (encrypt_total + decrypt_total + add_total + mul_total + rotate_total + dot_total).as_secs_f64();
-    let throughput_ops_per_sec = if total_time > 0.0 { total_ops / total_time } else { 0.0 };
+    let total_time =
+        (encrypt_total + decrypt_total + add_total + mul_total + rotate_total + dot_total)
+            .as_secs_f64();
+    let throughput_ops_per_sec = if total_time > 0.0 {
+        total_ops / total_time
+    } else {
+        0.0
+    };
 
     sys.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]));
     let mem_after = sys.process(pid).map(|p| p.memory()).unwrap_or(0);
@@ -115,22 +126,40 @@ pub fn run_sample(scheme: SchemeKind, preset: Preset, vector_len: usize, iterati
 
 /// Runs [`run_sample`] once per entry in `vector_lens`, producing the
 /// scaling curve: metric-vs-vector-length data for a fixed scheme/preset.
-pub fn run_scaling_suite(scheme: SchemeKind, preset: Preset, vector_lens: &[usize], iterations: u32) -> Result<Vec<Sample>> {
+pub fn run_scaling_suite(
+    scheme: SchemeKind,
+    preset: Preset,
+    vector_lens: &[usize],
+    iterations: u32,
+) -> Result<Vec<Sample>> {
     vector_lens
         .iter()
         .map(|&len| run_sample(scheme, preset, len, iterations))
         .collect()
 }
 
-pub(crate) fn build_context(scheme: SchemeKind, preset: Preset, vector_len: usize) -> Result<(Context, usize)> {
+pub(crate) fn build_context(
+    scheme: SchemeKind,
+    preset: Preset,
+    vector_len: usize,
+) -> Result<(Context, usize)> {
     match scheme {
         SchemeKind::Ckks => {
             let slots = vector_len.max(2).next_power_of_two();
-            let params = CkksParams { batch_size: slots as u32, ..preset.ckks() };
+            let params = CkksParams {
+                batch_size: slots as u32,
+                ..preset.ckks()
+            };
             Ok((Context::new(ContextParams::Ckks(params))?, slots))
         }
-        SchemeKind::Bfv => Ok((Context::new(ContextParams::Bfv(preset.int_scheme()))?, vector_len.max(1))),
-        SchemeKind::Bgv => Ok((Context::new(ContextParams::Bgv(preset.int_scheme()))?, vector_len.max(1))),
+        SchemeKind::Bfv => Ok((
+            Context::new(ContextParams::Bfv(preset.int_scheme()))?,
+            vector_len.max(1),
+        )),
+        SchemeKind::Bgv => Ok((
+            Context::new(ContextParams::Bgv(preset.int_scheme()))?,
+            vector_len.max(1),
+        )),
     }
 }
 

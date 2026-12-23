@@ -24,9 +24,20 @@ pub struct SweepPoint {
     pub failed: Option<String>,
 }
 
-fn measure_point(mult_depth: u32, scale_mod_size: u32, security_level: SecurityLevel, vector_len: usize) -> SweepPoint {
+fn measure_point(
+    mult_depth: u32,
+    scale_mod_size: u32,
+    security_level: SecurityLevel,
+    vector_len: usize,
+) -> SweepPoint {
     let batch_size = vector_len.max(2).next_power_of_two() as u32;
-    let params = ContextParams::Ckks(CkksParams { mult_depth, scale_mod_size, batch_size, security_level, ring_dim: 0 });
+    let params = ContextParams::Ckks(CkksParams {
+        mult_depth,
+        scale_mod_size,
+        batch_size,
+        security_level,
+        ring_dim: 0,
+    });
 
     let mut ctx = match Context::new(params) {
         Ok(c) => c,
@@ -93,14 +104,30 @@ fn measure_point(mult_depth: u32, scale_mod_size: u32, security_level: SecurityL
     };
 
     let est = ctx.estimate();
-    SweepPoint { mult_depth, scale_mod_size, security_level, ring_dimension: est.ring_dimension, security_bits: est.security_bits, ciphertext_bytes, keygen_ns, encrypt_ns, mul_ns, failed: None }
+    SweepPoint {
+        mult_depth,
+        scale_mod_size,
+        security_level,
+        ring_dimension: est.ring_dimension,
+        security_bits: est.security_bits,
+        ciphertext_bytes,
+        keygen_ns,
+        encrypt_ns,
+        mul_ns,
+        failed: None,
+    }
 }
 
 /// The full cross-product of `mult_depths x scale_mod_sizes x security_levels`,
 /// each one a real constructed-and-measured point. `O(n^3)` in the input
 /// sizes — every point is a real `key_gen`, so keep the lists short (this
 /// is a sweep across *configurations*, not a benchmark's iteration count).
-pub fn sweep(mult_depths: &[u32], scale_mod_sizes: &[u32], security_levels: &[SecurityLevel], vector_len: usize) -> Vec<SweepPoint> {
+pub fn sweep(
+    mult_depths: &[u32],
+    scale_mod_sizes: &[u32],
+    security_levels: &[SecurityLevel],
+    vector_len: usize,
+) -> Vec<SweepPoint> {
     let mut points = Vec::new();
     for &depth in mult_depths {
         for &scale in scale_mod_sizes {
@@ -115,12 +142,27 @@ pub fn sweep(mult_depths: &[u32], scale_mod_sizes: &[u32], security_levels: &[Se
 /// Sensitivity analysis: same sweep engine, but varying exactly one axis
 /// (mult_depth) while holding the others fixed — shows how sensitive the
 /// measured metrics are to that one parameter in isolation.
-pub fn sensitivity_over_depth(depths: &[u32], scale_mod_size: u32, security_level: SecurityLevel, vector_len: usize) -> Vec<SweepPoint> {
+pub fn sensitivity_over_depth(
+    depths: &[u32],
+    scale_mod_size: u32,
+    security_level: SecurityLevel,
+    vector_len: usize,
+) -> Vec<SweepPoint> {
     sweep(depths, &[scale_mod_size], &[security_level], vector_len)
 }
 
-pub fn sensitivity_over_scale(mult_depth: u32, scale_mod_sizes: &[u32], security_level: SecurityLevel, vector_len: usize) -> Vec<SweepPoint> {
-    sweep(&[mult_depth], scale_mod_sizes, &[security_level], vector_len)
+pub fn sensitivity_over_scale(
+    mult_depth: u32,
+    scale_mod_sizes: &[u32],
+    security_level: SecurityLevel,
+    vector_len: usize,
+) -> Vec<SweepPoint> {
+    sweep(
+        &[mult_depth],
+        scale_mod_sizes,
+        &[security_level],
+        vector_len,
+    )
 }
 
 /// Computes the Pareto frontier over two metrics extracted by `x`/`y`,
@@ -128,8 +170,14 @@ pub fn sensitivity_over_scale(mult_depth: u32, scale_mod_sizes: &[u32], security
 /// latency). A point is on the frontier iff no *other* point is <= it on
 /// both axes with at least one strictly less — real dominance, not a
 /// convex-hull approximation. Failed points are excluded.
-pub fn pareto_frontier_min_min(points: &[SweepPoint], x: impl Fn(&SweepPoint) -> f64, y: impl Fn(&SweepPoint) -> f64) -> Vec<usize> {
-    let candidates: Vec<usize> = (0..points.len()).filter(|&i| points[i].failed.is_none()).collect();
+pub fn pareto_frontier_min_min(
+    points: &[SweepPoint],
+    x: impl Fn(&SweepPoint) -> f64,
+    y: impl Fn(&SweepPoint) -> f64,
+) -> Vec<usize> {
+    let candidates: Vec<usize> = (0..points.len())
+        .filter(|&i| points[i].failed.is_none())
+        .collect();
     let mut frontier = Vec::new();
     for &i in &candidates {
         let (xi, yi) = (x(&points[i]), y(&points[i]));
@@ -155,7 +203,10 @@ pub fn render_table(points: &[SweepPoint]) -> String {
     ));
     for p in points {
         if let Some(err) = &p.failed {
-            out.push_str(&format!("{:<6} {:<6} {:<10} FAILED: {err}\n", p.mult_depth, p.scale_mod_size, p.security_bits));
+            out.push_str(&format!(
+                "{:<6} {:<6} {:<10} FAILED: {err}\n",
+                p.mult_depth, p.scale_mod_size, p.security_bits
+            ));
             continue;
         }
         out.push_str(&format!(
@@ -173,8 +224,17 @@ pub fn render_table(points: &[SweepPoint]) -> String {
     out
 }
 
-pub fn render_pareto(points: &[SweepPoint], frontier: &[usize], x_label: &str, y_label: &str) -> String {
-    let mut out = format!("Pareto frontier ({x_label} vs {y_label}, both minimized) — {}/{} points non-dominated:\n", frontier.len(), points.iter().filter(|p| p.failed.is_none()).count());
+pub fn render_pareto(
+    points: &[SweepPoint],
+    frontier: &[usize],
+    x_label: &str,
+    y_label: &str,
+) -> String {
+    let mut out = format!(
+        "Pareto frontier ({x_label} vs {y_label}, both minimized) — {}/{} points non-dominated:\n",
+        frontier.len(),
+        points.iter().filter(|p| p.failed.is_none()).count()
+    );
     let mut sorted = frontier.to_vec();
     sorted.sort_by_key(|&i| points[i].ciphertext_bytes);
     for i in sorted {

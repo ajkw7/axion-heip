@@ -57,7 +57,11 @@ impl DenseLayer {
             weights.len(),
             biases.len()
         );
-        Self { weights, biases, activation }
+        Self {
+            weights,
+            biases,
+            activation,
+        }
     }
 
     pub fn num_inputs(&self) -> usize {
@@ -82,7 +86,11 @@ impl DenseLayer {
     /// Encrypted forward pass when the input is a single packed
     /// ciphertext (i.e. this is the network's first layer, fed directly
     /// from the client's `Context::encrypt_real(&features)`).
-    fn forward_encrypted_packed(&self, ctx: &Context, x_ct: &Ciphertext) -> Result<Vec<Ciphertext>> {
+    fn forward_encrypted_packed(
+        &self,
+        ctx: &Context,
+        x_ct: &Ciphertext,
+    ) -> Result<Vec<Ciphertext>> {
         if x_ct.len() != self.num_inputs() {
             return Err(HeipError::InvalidParameter(format!(
                 "input has {} slots but this layer expects {}",
@@ -108,7 +116,11 @@ impl DenseLayer {
     /// slot 0). Since the weights are plaintext, each output is just a
     /// scalar-weighted sum of those ciphertexts — no slot-packing/rotation
     /// needed, unlike combining a client's *encrypted* vector.
-    fn forward_encrypted_scalars(&self, ctx: &Context, inputs: &[Ciphertext]) -> Result<Vec<Ciphertext>> {
+    fn forward_encrypted_scalars(
+        &self,
+        ctx: &Context,
+        inputs: &[Ciphertext],
+    ) -> Result<Vec<Ciphertext>> {
         if inputs.len() != self.num_inputs() {
             return Err(HeipError::InvalidParameter(format!(
                 "input has {} neurons but this layer expects {}",
@@ -238,7 +250,11 @@ mod tests {
     #[should_panic(expected = "layer output/input size mismatch")]
     fn mismatched_layer_shapes_panic_at_construction() {
         let bad_output = DenseLayer::new(vec![vec![1.0, 1.0, 1.0]], vec![0.0], Activation::Linear);
-        let hidden = DenseLayer::new(vec![vec![1.0], vec![1.0]], vec![0.0, 0.0], Activation::Linear);
+        let hidden = DenseLayer::new(
+            vec![vec![1.0], vec![1.0]],
+            vec![0.0, 0.0],
+            Activation::Linear,
+        );
         NeuralNet::new(vec![hidden, bad_output]);
     }
 }

@@ -13,7 +13,10 @@ use crate::trace::{Step, Trace};
 const NOISE_BITS_PER_LEVEL: f64 = 3.0;
 
 fn now_unix_ms() -> u128 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis()
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
 }
 
 /// Wraps a `Context`, recording a [`Step`] for every homomorphic operation
@@ -141,7 +144,13 @@ impl Tracer {
         let start = Instant::now();
         let r = self.ctx.rotate(a, index)?;
         self.rotation_count += 1;
-        self.push_step(format!("rotate({index})"), level_before, r.level(), &r, start);
+        self.push_step(
+            format!("rotate({index})"),
+            level_before,
+            r.level(),
+            &r,
+            start,
+        );
         Ok(r)
     }
 
@@ -166,9 +175,17 @@ impl Tracer {
         Ok(r)
     }
 
-    fn push_step(&mut self, op: impl Into<String>, level_before: u32, level_after: u32, ct: &Ciphertext, start: Instant) {
+    fn push_step(
+        &mut self,
+        op: impl Into<String>,
+        level_before: u32,
+        level_after: u32,
+        ct: &Ciphertext,
+        start: Instant,
+    ) {
         let duration = start.elapsed();
-        self.sys.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[self.pid]));
+        self.sys
+            .refresh_processes(sysinfo::ProcessesToUpdate::Some(&[self.pid]));
         let memory_rss_bytes = self.sys.process(self.pid).map(|p| p.memory()).unwrap_or(0);
         let mult_depth = self.ctx.mult_depth();
 
@@ -178,7 +195,9 @@ impl Tracer {
             level_after,
             mult_depth,
             remaining_depth: mult_depth.saturating_sub(level_after),
-            estimated_precision_bits: (self.scale_mod_size as f64 - level_after as f64 * NOISE_BITS_PER_LEVEL).max(0.0),
+            estimated_precision_bits: (self.scale_mod_size as f64
+                - level_after as f64 * NOISE_BITS_PER_LEVEL)
+                .max(0.0),
             estimated_noise_bits: level_after as f64 * NOISE_BITS_PER_LEVEL,
             ciphertext_size_bytes: ct.serialized_size().unwrap_or(0),
             memory_rss_bytes,

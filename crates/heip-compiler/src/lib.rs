@@ -67,19 +67,32 @@ pub struct CompiledProgram {
 /// analyze -> recommend params. Doesn't execute anything yet — see
 /// [`CompiledProgram::run`] for that, which needs a keyed `Context` built
 /// from (or compatible with) `recommendation.params`.
-pub fn compile(source: &str, target_security: TargetSecurityBits) -> Result<CompiledProgram, CompileError> {
+pub fn compile(
+    source: &str,
+    target_security: TargetSecurityBits,
+) -> Result<CompiledProgram, CompileError> {
     let ast = expr::parse(source)?;
     let graph = lower::lower(&ast);
     let requirements = params::analyze(&graph);
     let suggestions = optimize::suggest(&graph);
     let recommendation = params::recommend_params(&requirements, target_security)?;
-    Ok(CompiledProgram { source: source.to_string(), graph, requirements, suggestions, recommendation })
+    Ok(CompiledProgram {
+        source: source.to_string(),
+        graph,
+        requirements,
+        suggestions,
+        recommendation,
+    })
 }
 
 impl CompiledProgram {
     /// Executes the compiled circuit on a real, already-keyed `Context`
     /// and also returns the plaintext reference result for comparison.
-    pub fn run(&self, ctx: &mut Context, bindings: &HashMap<String, f64>) -> Result<(f64, f64), CompileError> {
+    pub fn run(
+        &self,
+        ctx: &mut Context,
+        bindings: &HashMap<String, f64>,
+    ) -> Result<(f64, f64), CompileError> {
         let ast = expr::parse(&self.source)?;
         let expected = expr::eval_plaintext(&ast, bindings)?;
         let result_ct = backend_openfhe::execute(ctx, &self.graph, bindings)?;
@@ -98,7 +111,12 @@ mod tests {
         let program = compile("((a * x) + b)^2 + c", TargetSecurityBits::Bits128).unwrap();
         assert_eq!(program.requirements.mult_depth, 2);
 
-        let mut ctx = Context::new(ContextParams::Ckks(CkksParams { mult_depth: program.requirements.mult_depth + 1, batch_size: 8, ..Preset::Balanced.ckks() })).unwrap();
+        let mut ctx = Context::new(ContextParams::Ckks(CkksParams {
+            mult_depth: program.requirements.mult_depth + 1,
+            batch_size: 8,
+            ..Preset::Balanced.ckks()
+        }))
+        .unwrap();
         ctx.key_gen().unwrap();
 
         let mut bindings = HashMap::new();

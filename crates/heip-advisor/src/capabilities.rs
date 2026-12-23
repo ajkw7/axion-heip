@@ -41,7 +41,10 @@ pub fn capabilities(scheme: SchemeKind) -> SchemeCapabilities {
 
 pub fn render_matrix() -> String {
     let mut out = String::from("Scheme capability matrix\n");
-    out.push_str(&format!("{:<16} {:<10} {:<10} {:<10}\n", "", "BFV", "BGV", "CKKS"));
+    out.push_str(&format!(
+        "{:<16} {:<10} {:<10} {:<10}\n",
+        "", "BFV", "BGV", "CKKS"
+    ));
     out.push_str(&format!(
         "{:<16} {:<10} {:<10} {:<10}\n",
         "Integer math",
@@ -87,17 +90,21 @@ fn yes_no(b: bool) -> &'static str {
 /// scheme, not on runtime state (e.g. `rotate` also needs rotation keys
 /// generated first — that's still only checkable at runtime).
 pub fn validate_operation(scheme: SchemeKind, op: &str) -> Result<(), String> {
-    let unsupported = |reason: &str| Err(format!("'{op}' is not supported on {scheme:?}: {reason}"));
+    let unsupported =
+        |reason: &str| Err(format!("'{op}' is not supported on {scheme:?}: {reason}"));
 
     match op {
-        "encrypt_real" | "decrypt_real" if scheme != SchemeKind::Ckks => {
-            unsupported("real-valued encoding is CKKS-only; use encrypt_int/decrypt_int for BFV/BGV")
-        }
+        "encrypt_real" | "decrypt_real" if scheme != SchemeKind::Ckks => unsupported(
+            "real-valued encoding is CKKS-only; use encrypt_int/decrypt_int for BFV/BGV",
+        ),
         "encrypt_int" | "decrypt_int" if scheme == SchemeKind::Ckks => {
             unsupported("integer-only encoding isn't used by CKKS; use encrypt_real/decrypt_real")
         }
-        "bootstrap" if scheme != SchemeKind::Ckks => unsupported("bootstrapping is only implemented for CKKS in heip-ffi"),
-        "add" | "sub" | "mul" | "mul_scalar_real" | "mul_scalar_int" | "rotate" | "dot_product" | "matvec" => Ok(()),
+        "bootstrap" if scheme != SchemeKind::Ckks => {
+            unsupported("bootstrapping is only implemented for CKKS in heip-ffi")
+        }
+        "add" | "sub" | "mul" | "mul_scalar_real" | "mul_scalar_int" | "rotate" | "dot_product"
+        | "matvec" => Ok(()),
         "encrypt_real" | "decrypt_real" | "encrypt_int" | "decrypt_int" | "bootstrap" => Ok(()),
         other => Err(format!("'{other}' is not a recognized heip-core operation")),
     }

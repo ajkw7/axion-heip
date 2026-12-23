@@ -29,7 +29,10 @@ pub struct TimingStats {
 /// samples (already excluded from `durations`, by convention — see
 /// [`run_op_stats`]) are not part of this.
 pub fn describe(op: &str, warmup: u32, durations: &[Duration]) -> TimingStats {
-    assert!(!durations.is_empty(), "describe() requires at least one duration; callers must validate iterations >= 1");
+    assert!(
+        !durations.is_empty(),
+        "describe() requires at least one duration; callers must validate iterations >= 1"
+    );
     let mut ns: Vec<u64> = durations.iter().map(|d| d.as_nanos() as u64).collect();
     ns.sort_unstable();
 
@@ -39,15 +42,29 @@ pub fn describe(op: &str, warmup: u32, durations: &[Duration]) -> TimingStats {
     // would bias every one of those downstream figures.
     let mean_f64 = ns.iter().sum::<u64>() as f64 / n as f64;
     let mean = mean_f64.round() as u64;
-    let median = if n.is_multiple_of(2) { (ns[n / 2 - 1] + ns[n / 2]) / 2 } else { ns[n / 2] };
-    let variance = ns.iter().map(|&v| { let d = v as f64 - mean_f64; d * d }).sum::<f64>() / n as f64;
+    let median = if n.is_multiple_of(2) {
+        (ns[n / 2 - 1] + ns[n / 2]) / 2
+    } else {
+        ns[n / 2]
+    };
+    let variance = ns
+        .iter()
+        .map(|&v| {
+            let d = v as f64 - mean_f64;
+            d * d
+        })
+        .sum::<f64>()
+        / n as f64;
     let stddev = variance.sqrt();
     let p95_index = ((n as f64 - 1.0) * 0.95).round() as usize;
 
     let margin = 1.96 * stddev / (n as f64).sqrt();
     let ci95_low_ns = (mean_f64 - margin).max(0.0) as u64;
     let ci95_high_ns = (mean_f64 + margin) as u64;
-    let outlier_count = ns.iter().filter(|&&v| (v as f64 - mean_f64).abs() > 3.0 * stddev).count() as u32;
+    let outlier_count = ns
+        .iter()
+        .filter(|&&v| (v as f64 - mean_f64).abs() > 3.0 * stddev)
+        .count() as u32;
 
     TimingStats {
         op: op.to_string(),
@@ -70,9 +87,18 @@ pub fn describe(op: &str, warmup: u32, durations: &[Duration]) -> TimingStats {
 /// distribution statistics rather than just a mean — useful when a single
 /// average isn't enough to trust a result (see `heip-experiment`'s report
 /// output for where this feeds in).
-pub fn run_op_stats(scheme: SchemeKind, preset: heip_core::Preset, vector_len: usize, op: &str, iterations: u32, warmup: u32) -> Result<TimingStats> {
+pub fn run_op_stats(
+    scheme: SchemeKind,
+    preset: heip_core::Preset,
+    vector_len: usize,
+    op: &str,
+    iterations: u32,
+    warmup: u32,
+) -> Result<TimingStats> {
     if iterations == 0 {
-        return Err(heip_core::HeipError::InvalidParameter("iterations must be at least 1".to_string()));
+        return Err(heip_core::HeipError::InvalidParameter(
+            "iterations must be at least 1".to_string(),
+        ));
     }
     let (mut ctx, len) = build_context(scheme, preset, vector_len)?;
     ctx.key_gen()?;

@@ -25,8 +25,7 @@ pub struct PluginManifest {
     pub entry_point: String,
     /// Ed25519 signature (hex-encoded) over `sha256(canonical manifest
     /// bytes || entry_point binary bytes)` — see `crate::signature`.
-    /// `None` means unsigned; whether that's acceptable depends on the
-    /// host's `heip_secure::mode::SecurityMode`.
+    /// `None` means unsigned, which `crate::host::invoke` refuses to run.
     pub signature_hex: Option<String>,
     pub public_key_hex: Option<String>,
 }
@@ -34,7 +33,11 @@ pub struct PluginManifest {
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
     #[error("plugin '{name}' targets API version {plugin_api}, host implements {host_api}")]
-    ApiVersionMismatch { name: String, plugin_api: u32, host_api: u32 },
+    ApiVersionMismatch {
+        name: String,
+        plugin_api: u32,
+        host_api: u32,
+    },
     #[error("plugin '{name}' declares capability '{capability}', which the host does not grant")]
     UngrantedCapability { name: String, capability: String },
     #[error("failed to parse manifest: {0}")]
@@ -52,13 +55,23 @@ pub fn load_manifest(path: &str) -> Result<PluginManifest, ManifestError> {
 /// host only implements one) and that every capability the plugin
 /// declares is in `granted_capabilities`. Real validation: called before
 /// the plugin process ever starts, not something the plugin could bypass.
-pub fn validate(manifest: &PluginManifest, granted_capabilities: &[&str]) -> Result<(), ManifestError> {
+pub fn validate(
+    manifest: &PluginManifest,
+    granted_capabilities: &[&str],
+) -> Result<(), ManifestError> {
     if manifest.api_version != HOST_API_VERSION {
-        return Err(ManifestError::ApiVersionMismatch { name: manifest.name.clone(), plugin_api: manifest.api_version, host_api: HOST_API_VERSION });
+        return Err(ManifestError::ApiVersionMismatch {
+            name: manifest.name.clone(),
+            plugin_api: manifest.api_version,
+            host_api: HOST_API_VERSION,
+        });
     }
     for cap in &manifest.capabilities {
         if !granted_capabilities.contains(&cap.as_str()) {
-            return Err(ManifestError::UngrantedCapability { name: manifest.name.clone(), capability: cap.clone() });
+            return Err(ManifestError::UngrantedCapability {
+                name: manifest.name.clone(),
+                capability: cap.clone(),
+            });
         }
     }
     Ok(())

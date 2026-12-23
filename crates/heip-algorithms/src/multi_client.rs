@@ -39,7 +39,9 @@ use heip_core::{Ciphertext, Context, ContextParams, Result};
 /// Phase 1: the coordinator generates keys once and saves both bundles,
 /// then its `Context` is dropped at the end of this function — nothing
 /// from phase 2 onward keeps it alive.
-pub fn setup(params: ContextParams) -> Result<(heip_core::ContextBundle, heip_core::ContextBundle)> {
+pub fn setup(
+    params: ContextParams,
+) -> Result<(heip_core::ContextBundle, heip_core::ContextBundle)> {
     let mut ctx = Context::new(params)?;
     ctx.key_gen()?;
     Ok((ctx.save_full()?, ctx.save_public()?))
@@ -50,7 +52,10 @@ pub fn setup(params: ContextParams) -> Result<(heip_core::ContextBundle, heip_co
 /// plus the server's aggregation through that single shared context,
 /// returning the aggregate's serialized bytes. The context is dropped
 /// when this function returns.
-pub fn run_clients_and_server(public_bundle: &heip_core::ContextBundle, contributions: &[(&str, Vec<f64>)]) -> Result<(Vec<u8>, Vec<u8>, usize)> {
+pub fn run_clients_and_server(
+    public_bundle: &heip_core::ContextBundle,
+    contributions: &[(&str, Vec<f64>)],
+) -> Result<(Vec<u8>, Vec<u8>, usize)> {
     let ctx = Context::load(public_bundle)?;
 
     let mut encrypted: Vec<(String, Ciphertext)> = Vec::new();
@@ -59,22 +64,30 @@ pub fn run_clients_and_server(public_bundle: &heip_core::ContextBundle, contribu
         encrypted.push((id.to_string(), ctx.encrypt_real(values)?));
     }
 
-    println!("[server] aggregating {} contributions homomorphically (never decrypts)", encrypted.len());
+    println!(
+        "[server] aggregating {} contributions homomorphically (never decrypts)",
+        encrypted.len()
+    );
     let mut sum: Option<Ciphertext> = None;
     for (_, ct) in &encrypted {
         sum = Some(match sum {
             Some(acc) => ctx.add(&acc, ct)?,
-            None => ctx.encrypt_real(&[0.0; 1]).and_then(|zero| ctx.add(&zero, ct))?,
+            None => ctx
+                .encrypt_real(&[0.0; 1])
+                .and_then(|zero| ctx.add(&zero, ct))?,
         });
     }
-    let sum_ct = sum.ok_or_else(|| heip_core::HeipError::InvalidParameter("no contributions".to_string()))?;
+    let sum_ct =
+        sum.ok_or_else(|| heip_core::HeipError::InvalidParameter("no contributions".to_string()))?;
     let mean_ct = ctx.mul_scalar_real(&sum_ct, 1.0 / contributions.len() as f64)?;
 
     // Structural proof, not just an assertion of intent: this context
     // was loaded from a public bundle and genuinely cannot decrypt.
     let cannot_decrypt = ctx.decrypt_real(&sum_ct).is_err();
     if !cannot_decrypt {
-        return Err(heip_core::HeipError::InvalidParameter("expected the server/client-shared context to be unable to decrypt".to_string()));
+        return Err(heip_core::HeipError::InvalidParameter(
+            "expected the server/client-shared context to be unable to decrypt".to_string(),
+        ));
     }
 
     // sum_ct.len() (not contributions.first()'s length): Context::add sets
@@ -90,7 +103,12 @@ pub fn run_clients_and_server(public_bundle: &heip_core::ContextBundle, contribu
 /// context is already gone) and decrypts. Only the coordinator ever
 /// calls this — it's the only phase that ever sees a bundle with a
 /// non-empty secret key.
-pub fn coordinator_decrypt(full_bundle: &heip_core::ContextBundle, sum_bytes: &[u8], mean_bytes: &[u8], length: usize) -> Result<(Vec<f64>, Vec<f64>)> {
+pub fn coordinator_decrypt(
+    full_bundle: &heip_core::ContextBundle,
+    sum_bytes: &[u8],
+    mean_bytes: &[u8],
+    length: usize,
+) -> Result<(Vec<f64>, Vec<f64>)> {
     let ctx = Context::load(full_bundle)?;
     let sum_ct = Ciphertext::from_bytes(sum_bytes, length)?;
     let mean_ct = Ciphertext::from_bytes(mean_bytes, length)?;
@@ -114,13 +132,28 @@ mod tests {
 
     #[test]
     fn three_clients_aggregate_and_only_the_coordinator_decrypts() {
-        let (full_bundle, public_bundle) = setup(ContextParams::Ckks(CkksParams { mult_depth: 1, batch_size: 2, ..Preset::Balanced.ckks() })).unwrap();
+        let (full_bundle, public_bundle) = setup(ContextParams::Ckks(CkksParams {
+            mult_depth: 1,
+            batch_size: 2,
+            ..Preset::Balanced.ckks()
+        }))
+        .unwrap();
 
         let contributions = vec![("A", vec![10.0]), ("B", vec![20.0]), ("C", vec![30.0])];
-        let (sum_bytes, mean_bytes, length) = run_clients_and_server(&public_bundle, &contributions).unwrap();
+        let (sum_bytes, mean_bytes, length) =
+            run_clients_and_server(&public_bundle, &contributions).unwrap();
 
-        let (sum, mean) = coordinator_decrypt(&full_bundle, &sum_bytes, &mean_bytes, length).unwrap();
-        assert!((sum[0] - 60.0).abs() < 1e-6, "expected sum 60.0, got {}", sum[0]);
-        assert!((mean[0] - 20.0).abs() < 1e-6, "expected mean 20.0, got {}", mean[0]);
+        let (sum, mean) =
+            coordinator_decrypt(&full_bundle, &sum_bytes, &mean_bytes, length).unwrap();
+        assert!(
+            (sum[0] - 60.0).abs() < 1e-6,
+            "expected sum 60.0, got {}",
+            sum[0]
+        );
+        assert!(
+            (mean[0] - 20.0).abs() < 1e-6,
+            "expected mean 20.0, got {}",
+            mean[0]
+        );
     }
 }

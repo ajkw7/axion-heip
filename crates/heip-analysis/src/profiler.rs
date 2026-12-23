@@ -48,7 +48,12 @@ pub fn profile(trace: &Trace) -> MemoryProfile {
     top_consumers.sort_by_key(|a| std::cmp::Reverse(a.memory_delta_bytes));
     top_consumers.truncate(5);
 
-    MemoryProfile { baseline_bytes: trace.baseline_memory_bytes, peak_bytes: peak, attributions, top_consumers }
+    MemoryProfile {
+        baseline_bytes: trace.baseline_memory_bytes,
+        peak_bytes: peak,
+        attributions,
+        top_consumers,
+    }
 }
 
 fn fmt_bytes_signed(bytes: i64) -> String {
@@ -82,7 +87,12 @@ pub fn render_text(profile: &MemoryProfile) -> String {
     out.push_str(&format!("\npeak RSS: {}\n", fmt_bytes(profile.peak_bytes)));
     out.push_str("top consumers:\n");
     for a in &profile.top_consumers {
-        out.push_str(&format!("  [{}] {}: {}\n", a.step_index, a.op, fmt_bytes_signed(a.memory_delta_bytes)));
+        out.push_str(&format!(
+            "  [{}] {}: {}\n",
+            a.step_index,
+            a.op,
+            fmt_bytes_signed(a.memory_delta_bytes)
+        ));
     }
     out
 }

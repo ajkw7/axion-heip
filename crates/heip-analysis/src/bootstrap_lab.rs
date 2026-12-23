@@ -74,7 +74,11 @@ pub fn run() -> Result<BootstrapLabReport> {
     let mem_after = sys.process(pid).map(|p| p.memory()).unwrap_or(0) as i64;
 
     let decoded_after = ctx.decrypt_real(&refreshed)?;
-    let max_abs_error_after = decoded_after.iter().zip(&plain).map(|(d, p)| (d - p).abs()).fold(0.0, f64::max);
+    let max_abs_error_after = decoded_after
+        .iter()
+        .zip(&plain)
+        .map(|(d, p)| (d - p).abs())
+        .fold(0.0, f64::max);
 
     let level_after_bootstrap = refreshed.level();
     let depth_restored = mult_depth.saturating_sub(level_after_bootstrap);
@@ -85,7 +89,11 @@ pub fn run() -> Result<BootstrapLabReport> {
         mult_depth,
         level_before_bootstrap,
         bootstrap_latency_ns: latency.as_nanos() as u64,
-        throughput_bootstraps_per_sec: if latency.as_secs_f64() > 0.0 { 1.0 / latency.as_secs_f64() } else { 0.0 },
+        throughput_bootstraps_per_sec: if latency.as_secs_f64() > 0.0 {
+            1.0 / latency.as_secs_f64()
+        } else {
+            0.0
+        },
         memory_rss_delta_bytes: mem_after - mem_before,
         level_after_bootstrap,
         max_abs_error_after,

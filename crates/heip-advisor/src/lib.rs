@@ -4,7 +4,10 @@
 //! context — a recommendation here always ends in a real, buildable
 //! `heip_core::Context`, not just a heuristic guess.
 
-use heip_core::{CkksParams, Context, ContextEstimate, ContextParams, IntSchemeParams, Result, SchemeKind, SecurityLevel};
+use heip_core::{
+    CkksParams, Context, ContextEstimate, ContextParams, IntSchemeParams, Result, SchemeKind,
+    SecurityLevel,
+};
 
 pub mod bootstrap_explorer;
 pub mod capabilities;
@@ -97,7 +100,11 @@ pub fn recommend(req: &WorkloadRequirements) -> Result<Recommendation> {
             })
         }
         SchemeKind::Bfv | SchemeKind::Bgv => {
-            let plaintext_modulus = if req.plaintext_modulus == 0 { 65537 } else { req.plaintext_modulus };
+            let plaintext_modulus = if req.plaintext_modulus == 0 {
+                65537
+            } else {
+                req.plaintext_modulus
+            };
             if req.plaintext_modulus == 0 {
                 notes.push("plaintext_modulus defaulted to 65537 (NTT-friendly prime)".to_string());
             }
@@ -122,7 +129,11 @@ pub fn recommend(req: &WorkloadRequirements) -> Result<Recommendation> {
         estimate.ring_dimension, estimate.estimated_ciphertext_bytes
     ));
 
-    Ok(Recommendation { params, estimate, notes })
+    Ok(Recommendation {
+        params,
+        estimate,
+        notes,
+    })
 }
 
 #[cfg(test)]
@@ -131,7 +142,13 @@ mod tests {
 
     #[test]
     fn recommend_ckks_produces_a_buildable_context() {
-        let req = WorkloadRequirements { scheme: SchemeKind::Ckks, vector_len: 8, mult_depth_needed: 3, target_security: TargetSecurityBits::Bits128, plaintext_modulus: 0 };
+        let req = WorkloadRequirements {
+            scheme: SchemeKind::Ckks,
+            vector_len: 8,
+            mult_depth_needed: 3,
+            target_security: TargetSecurityBits::Bits128,
+            plaintext_modulus: 0,
+        };
         let rec = recommend(&req).expect("recommendation must construct a valid context");
         assert_eq!(rec.estimate.mult_depth, 3);
         assert_eq!(rec.estimate.security_bits, 128);
@@ -149,13 +166,24 @@ mod tests {
             plaintext_modulus: 0,
         };
         let result = optimize::search(&spec);
-        assert!(result.best.is_some(), "expected at least one accepted candidate");
+        assert!(
+            result.best.is_some(),
+            "expected at least one accepted candidate"
+        );
     }
 
     #[test]
     fn security_lab_flags_low_security() {
-        let params = ContextParams::Ckks(CkksParams { security_level: SecurityLevel::Classic128, ..CkksParams::default() });
+        let params = ContextParams::Ckks(CkksParams {
+            security_level: SecurityLevel::Classic128,
+            ..CkksParams::default()
+        });
         let findings = security_lab::analyze(&params);
-        assert!(findings.iter().any(|f| f.domain == security_lab::Domain::Cryptographic), "expected at least one cryptographic-domain finding");
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.domain == security_lab::Domain::Cryptographic),
+            "expected at least one cryptographic-domain finding"
+        );
     }
 }

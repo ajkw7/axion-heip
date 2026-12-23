@@ -56,21 +56,50 @@ pub mod ffi {
         fn scheme_id(self: &HeContext) -> u8;
         fn ring_dimension(self: &HeContext) -> u32;
         fn mult_depth(self: &HeContext) -> u32;
+        fn batch_size(self: &HeContext) -> u32;
 
         fn encrypt_real(self: &HeContext, values: &[f64]) -> Result<UniquePtr<HeCiphertext>>;
         fn encrypt_int(self: &HeContext, values: &[i64]) -> Result<UniquePtr<HeCiphertext>>;
         fn decrypt_real(self: &HeContext, ct: &HeCiphertext, length: usize) -> Result<Vec<f64>>;
         fn decrypt_int(self: &HeContext, ct: &HeCiphertext, length: usize) -> Result<Vec<i64>>;
 
-        fn add(self: &HeContext, a: &HeCiphertext, b: &HeCiphertext) -> Result<UniquePtr<HeCiphertext>>;
-        fn sub(self: &HeContext, a: &HeCiphertext, b: &HeCiphertext) -> Result<UniquePtr<HeCiphertext>>;
-        fn mul(self: &HeContext, a: &HeCiphertext, b: &HeCiphertext) -> Result<UniquePtr<HeCiphertext>>;
-        fn mul_scalar_real(self: &HeContext, a: &HeCiphertext, scalar: f64) -> Result<UniquePtr<HeCiphertext>>;
-        fn mul_scalar_int(self: &HeContext, a: &HeCiphertext, scalar: i64) -> Result<UniquePtr<HeCiphertext>>;
-        fn rotate(self: &HeContext, a: &HeCiphertext, index: i32) -> Result<UniquePtr<HeCiphertext>>;
+        fn add(
+            self: &HeContext,
+            a: &HeCiphertext,
+            b: &HeCiphertext,
+        ) -> Result<UniquePtr<HeCiphertext>>;
+        fn sub(
+            self: &HeContext,
+            a: &HeCiphertext,
+            b: &HeCiphertext,
+        ) -> Result<UniquePtr<HeCiphertext>>;
+        fn mul(
+            self: &HeContext,
+            a: &HeCiphertext,
+            b: &HeCiphertext,
+        ) -> Result<UniquePtr<HeCiphertext>>;
+        fn mul_scalar_real(
+            self: &HeContext,
+            a: &HeCiphertext,
+            scalar: f64,
+        ) -> Result<UniquePtr<HeCiphertext>>;
+        fn mul_scalar_int(
+            self: &HeContext,
+            a: &HeCiphertext,
+            scalar: i64,
+        ) -> Result<UniquePtr<HeCiphertext>>;
+        fn rotate(
+            self: &HeContext,
+            a: &HeCiphertext,
+            index: i32,
+        ) -> Result<UniquePtr<HeCiphertext>>;
         /// Packed inner product; meaningful only in slot 0 (decrypt with
         /// length 1). Requires key_gen() to have run.
-        fn dot_product(self: &HeContext, a: &HeCiphertext, b: &HeCiphertext) -> Result<UniquePtr<HeCiphertext>>;
+        fn dot_product(
+            self: &HeContext,
+            a: &HeCiphertext,
+            b: &HeCiphertext,
+        ) -> Result<UniquePtr<HeCiphertext>>;
 
         /// A bootstrap-capable ciphertext must have been encrypted under a
         /// context built by `make_ckks_bootstrap_context`, which also

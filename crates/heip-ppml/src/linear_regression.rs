@@ -20,13 +20,22 @@ impl LinearRegression {
     }
 
     pub fn predict_plaintext(&self, x: &[f64]) -> f64 {
-        self.weights.iter().zip(x).map(|(w, xi)| w * xi).sum::<f64>() + self.bias
+        self.weights
+            .iter()
+            .zip(x)
+            .map(|(w, xi)| w * xi)
+            .sum::<f64>()
+            + self.bias
     }
 
     /// Runs inference on an already-encrypted feature vector. The
     /// returned ciphertext decrypts to a single-element vector (the
     /// prediction lands in slot 0, same convention as `Context::dot_product`).
-    pub fn predict_encrypted(&self, ctx: &Context, x_ct: &Ciphertext) -> heip_core::Result<Ciphertext> {
+    pub fn predict_encrypted(
+        &self,
+        ctx: &Context,
+        x_ct: &Ciphertext,
+    ) -> heip_core::Result<Ciphertext> {
         if x_ct.len() != self.weights.len() {
             return Err(HeipError::InvalidParameter(format!(
                 "feature vector has {} slots but the model has {} weights",

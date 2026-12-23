@@ -43,7 +43,15 @@ pub fn render_timeline(trace: &Trace, current: Option<usize>) -> String {
 /// state, outputs = this step's own resulting state).
 pub fn render_step_detail(trace: &Trace, index: usize) -> Option<String> {
     let step: &Step = trace.steps.get(index)?;
-    let input_summary = if index == 0 { "input: encrypt (fresh ciphertext, level 0)".to_string() } else { format!("input: output of step {} ({})", index - 1, trace.steps[index - 1].op) };
+    let input_summary = if index == 0 {
+        "input: encrypt (fresh ciphertext, level 0)".to_string()
+    } else {
+        format!(
+            "input: output of step {} ({})",
+            index - 1,
+            trace.steps[index - 1].op
+        )
+    };
 
     Some(format!(
         "step {index}: {}\n\
@@ -56,7 +64,17 @@ pub fn render_step_detail(trace: &Trace, index: usize) -> Option<String> {
          memory_rss_bytes: {}\n\
          duration: {:.2}ms\n\
          timestamp_ms: {}\n",
-        step.op, step.level_before, step.level_after, step.remaining_depth, step.mult_depth, step.estimated_precision_bits, step.estimated_noise_bits, step.ciphertext_size_bytes, step.memory_rss_bytes, step.duration_ns as f64 / 1e6, step.timestamp_ms
+        step.op,
+        step.level_before,
+        step.level_after,
+        step.remaining_depth,
+        step.mult_depth,
+        step.estimated_precision_bits,
+        step.estimated_noise_bits,
+        step.ciphertext_size_bytes,
+        step.memory_rss_bytes,
+        step.duration_ns as f64 / 1e6,
+        step.timestamp_ms
     ))
 }
 
@@ -67,8 +85,32 @@ mod tests {
     fn sample_trace() -> Trace {
         Trace {
             steps: vec![
-                Step { op: "encrypt".to_string(), level_before: 0, level_after: 0, mult_depth: 3, remaining_depth: 3, estimated_precision_bits: 50.0, estimated_noise_bits: 0.0, ciphertext_size_bytes: 1000, memory_rss_bytes: 1000, duration_ns: 1000, timestamp_ms: 1 },
-                Step { op: "mul".to_string(), level_before: 0, level_after: 1, mult_depth: 3, remaining_depth: 2, estimated_precision_bits: 47.0, estimated_noise_bits: 3.0, ciphertext_size_bytes: 900, memory_rss_bytes: 1100, duration_ns: 2000, timestamp_ms: 2 },
+                Step {
+                    op: "encrypt".to_string(),
+                    level_before: 0,
+                    level_after: 0,
+                    mult_depth: 3,
+                    remaining_depth: 3,
+                    estimated_precision_bits: 50.0,
+                    estimated_noise_bits: 0.0,
+                    ciphertext_size_bytes: 1000,
+                    memory_rss_bytes: 1000,
+                    duration_ns: 1000,
+                    timestamp_ms: 1,
+                },
+                Step {
+                    op: "mul".to_string(),
+                    level_before: 0,
+                    level_after: 1,
+                    mult_depth: 3,
+                    remaining_depth: 2,
+                    estimated_precision_bits: 47.0,
+                    estimated_noise_bits: 3.0,
+                    ciphertext_size_bytes: 900,
+                    memory_rss_bytes: 1100,
+                    duration_ns: 2000,
+                    timestamp_ms: 2,
+                },
             ],
             rotation_count: 0,
             multiplication_count: 1,
@@ -101,7 +143,10 @@ mod tests {
     fn step_detail_references_the_prior_step_as_input() {
         let trace = sample_trace();
         let detail = render_step_detail(&trace, 1).unwrap();
-        assert!(detail.contains("input: output of step 0 (encrypt)"), "got: {detail}");
+        assert!(
+            detail.contains("input: output of step 0 (encrypt)"),
+            "got: {detail}"
+        );
         assert!(detail.contains("remaining_depth: 2"), "got: {detail}");
     }
 

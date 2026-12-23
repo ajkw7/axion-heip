@@ -21,7 +21,9 @@ pub fn capture() -> SystemInfo {
     SystemInfo {
         os: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
-        cpu_count: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
+        cpu_count: std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(0),
         heip_version: env!("CARGO_PKG_VERSION").to_string(),
         rustc_version: option_env!("HEIP_RUSTC_VERSION").unwrap_or("").to_string(),
     }

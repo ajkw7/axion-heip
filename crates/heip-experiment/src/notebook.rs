@@ -16,10 +16,16 @@ pub fn render_markdown(result: &ExperimentResult) -> String {
 
     out.push_str("## Executive Summary\n\n");
     let verified_line = match &result.bench_report {
-        Some(r) => format!("Benchmark scaling suite ran over {} vector length(s).", r.samples.len()),
+        Some(r) => format!(
+            "Benchmark scaling suite ran over {} vector length(s).",
+            r.samples.len()
+        ),
         None => "No benchmark scaling suite was run for this experiment.".to_string(),
     };
-    out.push_str(&format!("{verified_line} {} ML model comparison(s) were run.\n\n", result.ml_comparisons.len()));
+    out.push_str(&format!(
+        "{verified_line} {} ML model comparison(s) were run.\n\n",
+        result.ml_comparisons.len()
+    ));
 
     out.push_str("## Objective\n\n");
     out.push_str(&format!(
@@ -38,7 +44,10 @@ pub fn render_markdown(result: &ExperimentResult) -> String {
     ));
 
     out.push_str("## Cryptographic Parameters\n\n");
-    out.push_str(&format!("- Scheme: {}\n- Preset: {}\n- Iterations per sample: {}\n\n", spec.parameters.scheme, spec.parameters.preset, spec.parameters.iterations));
+    out.push_str(&format!(
+        "- Scheme: {}\n- Preset: {}\n- Iterations per sample: {}\n\n",
+        spec.parameters.scheme, spec.parameters.preset, spec.parameters.iterations
+    ));
     out.push_str(
         "**Security estimate**: the `security_bits` figure attached to each benchmark sample below reflects OpenFHE's own \
          RLWE hardness estimate for the chosen ring dimension/modulus chain (see `heip_advisor::security_lab` for the full \
@@ -57,7 +66,12 @@ pub fn render_markdown(result: &ExperimentResult) -> String {
         for s in &report.samples {
             out.push_str(&format!(
                 "| {} | {}ns | {}ns | {:.1} | {} | {} |\n",
-                s.vector_len, s.encrypt_time_ns, s.mul_time_ns, s.throughput_ops_per_sec, s.ciphertext_size_bytes, s.memory_rss_bytes
+                s.vector_len,
+                s.encrypt_time_ns,
+                s.mul_time_ns,
+                s.throughput_ops_per_sec,
+                s.ciphertext_size_bytes,
+                s.memory_rss_bytes
             ));
         }
         out.push('\n');
@@ -67,7 +81,10 @@ pub fn render_markdown(result: &ExperimentResult) -> String {
         out.push_str("## Correctness & Precision\n\n");
         out.push_str("| model | accuracy (plaintext) | accuracy (encrypted) | precision loss |\n|---|---|---|---|\n");
         for c in &result.ml_comparisons {
-            out.push_str(&format!("| {} | {:.4} | {:.4} | {:.3e} |\n", c.model, c.accuracy_plaintext, c.accuracy_encrypted, c.precision_loss));
+            out.push_str(&format!(
+                "| {} | {:.4} | {:.4} | {:.3e} |\n",
+                c.model, c.accuracy_plaintext, c.accuracy_encrypted, c.precision_loss
+            ));
         }
         out.push('\n');
     }
@@ -96,7 +113,10 @@ pub fn render_markdown(result: &ExperimentResult) -> String {
     ));
 
     out.push_str("\n## Conclusions\n\n");
-    let all_verified = result.ml_comparisons.iter().all(|c| (c.accuracy_encrypted - c.accuracy_plaintext).abs() < 0.05);
+    let all_verified = result
+        .ml_comparisons
+        .iter()
+        .all(|c| (c.accuracy_encrypted - c.accuracy_plaintext).abs() < 0.05);
     if result.ml_comparisons.is_empty() {
         out.push_str("No ML correctness comparisons were run in this experiment; see the Performance section for benchmark-only results.\n");
     } else if all_verified {

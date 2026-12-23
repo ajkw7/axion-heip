@@ -41,13 +41,19 @@ fn render(report: &BenchReport) -> Vec<u8> {
         content_ids.push(w.reserve(1));
     }
 
-    w.set_object(catalog_id, format!("<< /Type /Catalog /Pages {pages_id} 0 R >>"));
+    w.set_object(
+        catalog_id,
+        format!("<< /Type /Catalog /Pages {pages_id} 0 R >>"),
+    );
     let kids: String = page_ids.iter().map(|id| format!("{id} 0 R ")).collect();
     w.set_object(
         pages_id,
         format!("<< /Type /Pages /Kids [ {kids}] /Count {} >>", pages.len()),
     );
-    w.set_object(font_id, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string());
+    w.set_object(
+        font_id,
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
+    );
 
     for (i, page_lines) in pages.iter().enumerate() {
         let page_id = page_ids[i];
@@ -79,17 +85,25 @@ fn report_lines(report: &BenchReport) -> Vec<String> {
     lines.push("== Methodology & Reproducibility ==".to_string());
     lines.push(format!(
         "Environment: os={} arch={} cpu_count={} heip_version={}",
-        report.environment.os, report.environment.arch, report.environment.cpu_count, report.environment.heip_version
+        report.environment.os,
+        report.environment.arch,
+        report.environment.cpu_count,
+        report.environment.heip_version
     ));
-    let schemes: std::collections::BTreeSet<&str> = report.samples.iter().map(|s| s.scheme.as_str()).collect();
-    let presets: std::collections::BTreeSet<&str> = report.samples.iter().map(|s| s.preset.as_str()).collect();
-    let vector_lens: std::collections::BTreeSet<usize> = report.samples.iter().map(|s| s.vector_len).collect();
-    let iterations: std::collections::BTreeSet<u32> = report.samples.iter().map(|s| s.iterations).collect();
+    let schemes: std::collections::BTreeSet<&str> =
+        report.samples.iter().map(|s| s.scheme.as_str()).collect();
+    let presets: std::collections::BTreeSet<&str> =
+        report.samples.iter().map(|s| s.preset.as_str()).collect();
+    let vector_lens: std::collections::BTreeSet<usize> =
+        report.samples.iter().map(|s| s.vector_len).collect();
+    let iterations: std::collections::BTreeSet<u32> =
+        report.samples.iter().map(|s| s.iterations).collect();
     lines.push(format!(
         "Workload: scheme(s)={:?} preset(s)={:?} vector_lens={:?} iterations/sample={:?}",
         schemes, presets, vector_lens, iterations
     ));
-    let security: std::collections::BTreeSet<u32> = report.samples.iter().map(|s| s.security_bits).collect();
+    let security: std::collections::BTreeSet<u32> =
+        report.samples.iter().map(|s| s.security_bits).collect();
     lines.push(format!("Cryptographic parameters per sample: ring_dimension, mult_depth, security_bits={security:?} (see table below, per row)"));
     lines.push(
         "Security assumptions: security_bits reflects OpenFHE's own RLWE hardness estimate for the \
@@ -154,7 +168,10 @@ fn fmt_bytes(bytes: u64) -> String {
 
 fn page_content(lines: &[String]) -> Vec<u8> {
     let mut s = String::new();
-    s.push_str(&format!("BT /F1 {FONT_SIZE} Tf {LEADING} TL {MARGIN} {} Td\n", PAGE_HEIGHT - MARGIN));
+    s.push_str(&format!(
+        "BT /F1 {FONT_SIZE} Tf {LEADING} TL {MARGIN} {} Td\n",
+        PAGE_HEIGHT - MARGIN
+    ));
     for (i, line) in lines.iter().enumerate() {
         if i > 0 {
             s.push_str("T*\n");
@@ -190,7 +207,10 @@ struct PdfWriter {
 
 impl PdfWriter {
     fn new() -> Self {
-        Self { next_id: 1, objects: vec![None] } // index 0 unused (object numbers start at 1)
+        Self {
+            next_id: 1,
+            objects: vec![None],
+        } // index 0 unused (object numbers start at 1)
     }
 
     /// Reserves `n` sequential object ids, returning the first.

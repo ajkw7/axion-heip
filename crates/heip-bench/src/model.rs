@@ -64,7 +64,9 @@ impl ReportEnvironment {
         Self {
             os: std::env::consts::OS.to_string(),
             arch: std::env::consts::ARCH.to_string(),
-            cpu_count: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
+            cpu_count: std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(0),
             heip_version: env!("CARGO_PKG_VERSION").to_string(),
         }
     }
@@ -76,7 +78,12 @@ impl ReportEnvironment {
 /// yet when they were written. "unknown" beats an unreadable old report.
 impl Default for ReportEnvironment {
     fn default() -> Self {
-        Self { os: "unknown".to_string(), arch: "unknown".to_string(), cpu_count: 0, heip_version: "unknown".to_string() }
+        Self {
+            os: "unknown".to_string(),
+            arch: "unknown".to_string(),
+            cpu_count: 0,
+            heip_version: "unknown".to_string(),
+        }
     }
 }
 

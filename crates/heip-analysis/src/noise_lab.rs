@@ -29,10 +29,18 @@ fn record(ctx: &Context, ct: &Ciphertext, plain: &[f64], op: &str) -> Result<Noi
     let mut max_rel = 0.0f64;
     for (d, p) in decoded.iter().zip(plain) {
         let abs_err = (d - p).abs();
-        max_abs = if max_abs.is_nan() || abs_err.is_nan() { f64::NAN } else { max_abs.max(abs_err) };
+        max_abs = if max_abs.is_nan() || abs_err.is_nan() {
+            f64::NAN
+        } else {
+            max_abs.max(abs_err)
+        };
         if p.abs() > 1e-9 {
             let rel_err = abs_err / p.abs();
-            max_rel = if max_rel.is_nan() || rel_err.is_nan() { f64::NAN } else { max_rel.max(rel_err) };
+            max_rel = if max_rel.is_nan() || rel_err.is_nan() {
+                f64::NAN
+            } else {
+                max_rel.max(rel_err)
+            };
         }
     }
     Ok(NoiseLabStep {
@@ -82,11 +90,19 @@ pub fn run(ctx: &Context, initial: &[f64], ops: &[String]) -> Result<Vec<NoiseLa
 
 pub fn render_text(steps: &[NoiseLabStep]) -> String {
     let mut out = String::from("noise/error after every operation:\n");
-    out.push_str(&format!("{:<12} {:<7} {:<9} {:<10} {:<14} {:<14}\n", "op", "level", "rem_depth", "size_B", "max_abs_err", "max_rel_err"));
+    out.push_str(&format!(
+        "{:<12} {:<7} {:<9} {:<10} {:<14} {:<14}\n",
+        "op", "level", "rem_depth", "size_B", "max_abs_err", "max_rel_err"
+    ));
     for s in steps {
         out.push_str(&format!(
             "{:<12} {:<7} {:<9} {:<10} {:<14.3e} {:<14.3e}\n",
-            s.op, s.level, s.remaining_depth, s.ciphertext_size_bytes, s.max_abs_error, s.max_rel_error
+            s.op,
+            s.level,
+            s.remaining_depth,
+            s.ciphertext_size_bytes,
+            s.max_abs_error,
+            s.max_rel_error
         ));
     }
     out

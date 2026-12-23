@@ -78,7 +78,9 @@ fn tokenize(src: &str) -> Result<Vec<Token>, ParseError> {
                     i += 1;
                 }
                 let text: String = chars[start..i].iter().collect();
-                let n = text.parse::<f64>().map_err(|_| ParseError(format!("invalid number '{text}'")))?;
+                let n = text
+                    .parse::<f64>()
+                    .map_err(|_| ParseError(format!("invalid number '{text}'")))?;
                 tokens.push(Token::Num(n));
             }
             c if c.is_alphabetic() || c == '_' => {
@@ -156,7 +158,9 @@ impl Parser {
                 Some(Token::Num(n)) if n >= 0.0 && n.fract() == 0.0 && n <= u32::MAX as f64 => {
                     Ok(Expr::Pow(Box::new(base), n as u32))
                 }
-                other => Err(ParseError(format!("expected a non-negative integer exponent after '^', got {other:?}"))),
+                other => Err(ParseError(format!(
+                    "expected a non-negative integer exponent after '^', got {other:?}"
+                ))),
             }
         } else {
             Ok(base)
@@ -182,7 +186,9 @@ impl Parser {
                 self.expect(&Token::RParen)?;
                 Ok(e)
             }
-            other => Err(ParseError(format!("expected a number, identifier, or '(', got {other:?}"))),
+            other => Err(ParseError(format!(
+                "expected a number, identifier, or '(', got {other:?}"
+            ))),
         }
     }
 }
@@ -192,16 +198,24 @@ pub fn parse(src: &str) -> Result<Expr, ParseError> {
     let mut parser = Parser { tokens, pos: 0 };
     let expr = parser.parse_expr()?;
     if parser.pos != parser.tokens.len() {
-        return Err(ParseError(format!("unexpected trailing input at token {}", parser.pos)));
+        return Err(ParseError(format!(
+            "unexpected trailing input at token {}",
+            parser.pos
+        )));
     }
     Ok(expr)
 }
 
 /// Reference plaintext evaluator — the ground truth every backend's
 /// output gets checked against.
-pub fn eval_plaintext(expr: &Expr, bindings: &std::collections::HashMap<String, f64>) -> Result<f64, ParseError> {
+pub fn eval_plaintext(
+    expr: &Expr,
+    bindings: &std::collections::HashMap<String, f64>,
+) -> Result<f64, ParseError> {
     Ok(match expr {
-        Expr::Var(name) => *bindings.get(name).ok_or_else(|| ParseError(format!("unbound variable '{name}'")))?,
+        Expr::Var(name) => *bindings
+            .get(name)
+            .ok_or_else(|| ParseError(format!("unbound variable '{name}'")))?,
         Expr::Num(n) => *n,
         Expr::Add(a, b) => eval_plaintext(a, bindings)? + eval_plaintext(b, bindings)?,
         Expr::Sub(a, b) => eval_plaintext(a, bindings)? - eval_plaintext(b, bindings)?,

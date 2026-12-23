@@ -22,7 +22,9 @@ fn parse_scheme(s: &str) -> Result<SchemeKind> {
         "ckks" => Ok(SchemeKind::Ckks),
         "bfv" => Ok(SchemeKind::Bfv),
         "bgv" => Ok(SchemeKind::Bgv),
-        other => Err(ExperimentError::InvalidSpec(format!("unknown scheme '{other}' (expected ckks/bfv/bgv)"))),
+        other => Err(ExperimentError::InvalidSpec(format!(
+            "unknown scheme '{other}' (expected ckks/bfv/bgv)"
+        ))),
     }
 }
 
@@ -60,7 +62,12 @@ pub fn run(spec: &ExperimentSpec) -> Result<ExperimentResult> {
 
     let bench_report = if spec.benchmarks.enabled {
         log("running benchmark scaling suite...".to_string());
-        let samples = heip_bench::run_scaling_suite(scheme, preset, &spec.parameters.vector_lens, spec.parameters.iterations)?;
+        let samples = heip_bench::run_scaling_suite(
+            scheme,
+            preset,
+            &spec.parameters.vector_lens,
+            spec.parameters.iterations,
+        )?;
         Some(BenchReport::new(samples))
     } else {
         None
@@ -99,7 +106,10 @@ pub fn run(spec: &ExperimentSpec) -> Result<ExperimentResult> {
     }
 
     let chart_ascii = if spec.charts.enabled {
-        bench_report.as_ref().map(|r| chart::render_bar_chart(&r.samples)).unwrap_or_default()
+        bench_report
+            .as_ref()
+            .map(|r| chart::render_bar_chart(&r.samples))
+            .unwrap_or_default()
     } else {
         String::new()
     };
@@ -117,7 +127,13 @@ pub fn run(spec: &ExperimentSpec) -> Result<ExperimentResult> {
         std::fs::write(path, log_lines.join("\n"))?;
     }
 
-    let result = ExperimentResult { spec: spec.clone(), system_info: sys_info, bench_report, ml_comparisons, chart_ascii };
+    let result = ExperimentResult {
+        spec: spec.clone(),
+        system_info: sys_info,
+        bench_report,
+        ml_comparisons,
+        chart_ascii,
+    };
 
     if let Some(path) = &spec.reports.json {
         std::fs::write(path, serde_json::to_string_pretty(&result)?)?;

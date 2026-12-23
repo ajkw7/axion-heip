@@ -51,7 +51,9 @@ pub fn render_ascii(trace: &Trace) -> String {
 
 /// Renders the trace as a Graphviz DOT digraph (`dot -Tpng trace.dot -o trace.png`).
 pub fn render_dot(trace: &Trace) -> String {
-    let mut out = String::from("digraph heip_trace {\n  rankdir=TB;\n  node [shape=box, fontname=\"monospace\"];\n");
+    let mut out = String::from(
+        "digraph heip_trace {\n  rankdir=TB;\n  node [shape=box, fontname=\"monospace\"];\n",
+    );
     for (i, step) in trace.steps.iter().enumerate() {
         let label = format!(
             "{}\\nlevel {}->{}\\ndepth {}/{}\\nprecision~{:.0}b\\n{}",

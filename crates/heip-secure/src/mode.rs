@@ -7,7 +7,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SecurityMode {
     /// No encrypted-at-rest requirement, no permission enforcement, no
-    /// audit log required. What every other heip-* crate does today.
+    /// audit log required. What every other heip-* crate does by default.
     Demo,
     /// Project storage must be encrypted at rest, secret files must have
     /// owner-only permissions (enforced, not just requested), and every

@@ -23,7 +23,13 @@ impl LogisticRegression {
 
     /// Exact prediction using the true sigmoid function.
     pub fn predict_plaintext(&self, x: &[f64]) -> f64 {
-        let z = self.weights.iter().zip(x).map(|(w, xi)| w * xi).sum::<f64>() + self.bias;
+        let z = self
+            .weights
+            .iter()
+            .zip(x)
+            .map(|(w, xi)| w * xi)
+            .sum::<f64>()
+            + self.bias;
         sigmoid_exact(z)
     }
 

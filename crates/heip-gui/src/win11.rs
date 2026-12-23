@@ -6,7 +6,11 @@
 use iced::theme::Palette;
 use iced::{Color, Font, Theme};
 
-pub const ACCENT: Color = Color::from_rgb(0x1b as f32 / 255.0, 0x6a as f32 / 255.0, 0x82 as f32 / 255.0);
+pub const ACCENT: Color = Color::from_rgb(
+    0x1b as f32 / 255.0,
+    0x6a as f32 / 255.0,
+    0x82 as f32 / 255.0,
+);
 /// Corner radius of Windows 11 controls and cards.
 pub const RADIUS: f32 = 8.0;
 /// Windows 11 UI font; iced falls back to its default if it is missing.

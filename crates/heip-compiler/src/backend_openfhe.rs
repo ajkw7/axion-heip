@@ -16,11 +16,21 @@ use crate::ir::{HeirGraph, HeirOp};
 /// rotation keys for any indices the graph actually uses before
 /// evaluating — the caller doesn't have to know the circuit's rotation
 /// needs in advance.
-pub fn execute(ctx: &mut Context, graph: &HeirGraph, bindings: &HashMap<String, f64>) -> Result<Ciphertext> {
+pub fn execute(
+    ctx: &mut Context,
+    graph: &HeirGraph,
+    bindings: &HashMap<String, f64>,
+) -> Result<Ciphertext> {
     let rotation_indices: Vec<i32> = graph
         .nodes
         .iter()
-        .filter_map(|n| if let HeirOp::Rotate(idx) = n.op { Some(idx) } else { None })
+        .filter_map(|n| {
+            if let HeirOp::Rotate(idx) = n.op {
+                Some(idx)
+            } else {
+                None
+            }
+        })
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .collect();
@@ -33,14 +43,18 @@ pub fn execute(ctx: &mut Context, graph: &HeirGraph, bindings: &HashMap<String, 
         let node = graph.node(id);
         let ct = match &node.op {
             HeirOp::Input(name) => {
-                let v = bindings.get(name).ok_or_else(|| HeipError::InvalidParameter(format!("no binding provided for input '{name}'")))?;
+                let v = bindings.get(name).ok_or_else(|| {
+                    HeipError::InvalidParameter(format!("no binding provided for input '{name}'"))
+                })?;
                 ctx.encrypt_real(&[*v])?
             }
             HeirOp::Constant(v) => ctx.encrypt_real(&[*v])?,
             HeirOp::Add => ctx.add(&values[&node.inputs[0]], &values[&node.inputs[1]])?,
             HeirOp::Sub => ctx.sub(&values[&node.inputs[0]], &values[&node.inputs[1]])?,
             HeirOp::Multiply => ctx.mul(&values[&node.inputs[0]], &values[&node.inputs[1]])?,
-            HeirOp::MultiplyPlain(scalar) => ctx.mul_scalar_real(&values[&node.inputs[0]], *scalar)?,
+            HeirOp::MultiplyPlain(scalar) => {
+                ctx.mul_scalar_real(&values[&node.inputs[0]], *scalar)?
+            }
             HeirOp::Rotate(index) => ctx.rotate(&values[&node.inputs[0]], *index)?,
             // Implicit in OpenFHE's EvalMult (see ir.rs docs) — if either
             // ever appears explicitly in a graph, treat as identity so the
@@ -54,7 +68,9 @@ pub fn execute(ctx: &mut Context, graph: &HeirGraph, bindings: &HashMap<String, 
         values.insert(id, ct);
     }
 
-    values.remove(&graph.output).ok_or_else(|| HeipError::InvalidParameter("graph has no reachable output".to_string()))
+    values
+        .remove(&graph.output)
+        .ok_or_else(|| HeipError::InvalidParameter("graph has no reachable output".to_string()))
 }
 
 #[cfg(test)]
@@ -65,7 +81,12 @@ mod tests {
     use heip_core::{CkksParams, ContextParams, Preset};
 
     fn test_ctx(mult_depth: u32) -> Context {
-        let mut ctx = Context::new(ContextParams::Ckks(CkksParams { mult_depth, batch_size: 8, ..Preset::Balanced.ckks() })).unwrap();
+        let mut ctx = Context::new(ContextParams::Ckks(CkksParams {
+            mult_depth,
+            batch_size: 8,
+            ..Preset::Balanced.ckks()
+        }))
+        .unwrap();
         ctx.key_gen().unwrap();
         ctx
     }
@@ -85,7 +106,10 @@ mod tests {
         let result_ct = execute(&mut ctx, &graph, &bindings).unwrap();
         let decoded = ctx.decrypt_real(&result_ct).unwrap()[0];
         let expected = eval_plaintext(&expr, &bindings).unwrap();
-        assert!((decoded - expected).abs() < 1e-4, "decoded={decoded} expected={expected}");
+        assert!(
+            (decoded - expected).abs() < 1e-4,
+            "decoded={decoded} expected={expected}"
+        );
     }
 
     #[test]

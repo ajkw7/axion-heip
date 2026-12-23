@@ -15,13 +15,21 @@ pub struct SchemeComparison {
 /// dot_product) under all three schemes so their actual measured
 /// performance — not just their capability differences — is directly
 /// comparable at a fixed vector length and preset.
-pub fn compare_schemes(preset: Preset, vector_len: usize, iterations: u32) -> Result<SchemeComparison> {
+pub fn compare_schemes(
+    preset: Preset,
+    vector_len: usize,
+    iterations: u32,
+) -> Result<SchemeComparison> {
     let samples = [SchemeKind::Bfv, SchemeKind::Bgv, SchemeKind::Ckks]
         .into_iter()
         .map(|scheme| run_sample(scheme, preset, vector_len, iterations))
         .collect::<Result<Vec<_>>>()?;
 
-    Ok(SchemeComparison { preset: samples[0].preset.clone(), vector_len, samples })
+    Ok(SchemeComparison {
+        preset: samples[0].preset.clone(),
+        vector_len,
+        samples,
+    })
 }
 
 fn capability_row(label: &str, bfv: &str, bgv: &str, ckks: &str) -> String {
@@ -39,14 +47,25 @@ fn fmt_ns(ns: u64) -> String {
 }
 
 pub fn render_table(cmp: &SchemeComparison) -> String {
-    let mut out = format!("\n=== Scheme comparison (preset={}, vector_len={}) ===\n\n", cmp.preset, cmp.vector_len);
+    let mut out = format!(
+        "\n=== Scheme comparison (preset={}, vector_len={}) ===\n\n",
+        cmp.preset, cmp.vector_len
+    );
 
     out.push_str("Capabilities\n");
-    out.push_str(&format!("{:<16} {:<10} {:<10} {:<10}\n", "", "BFV", "BGV", "CKKS"));
+    out.push_str(&format!(
+        "{:<16} {:<10} {:<10} {:<10}\n",
+        "", "BFV", "BGV", "CKKS"
+    ));
     out.push_str(&capability_row("Integer math", "exact", "exact", "~"));
     out.push_str(&capability_row("Approx math", "no", "no", "yes"));
     out.push_str(&capability_row("SIMD packing", "yes", "yes", "yes"));
-    out.push_str(&capability_row("Precision", "exact", "exact", "approximate"));
+    out.push_str(&capability_row(
+        "Precision",
+        "exact",
+        "exact",
+        "approximate",
+    ));
     out.push_str(&capability_row("Rescale cost", "n/a", "n/a", "1 limb/mul"));
 
     out.push_str("\nMeasured performance\n");

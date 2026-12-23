@@ -6,9 +6,7 @@ target/
 /crates/heip-gui/gen/schemas/
 /installer/dist/
 
-# C++ / CMake (native/heip-qt)
-native/heip-qt/build/
-native/heip-qt/out/
+# C++ / CMake
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake

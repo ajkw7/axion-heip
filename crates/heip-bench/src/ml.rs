@@ -42,7 +42,11 @@ fn synth_noise(seed: u64, sample: usize) -> f64 {
 fn r_squared(y_true: &[f64], y_pred: &[f64]) -> f64 {
     let mean: f64 = y_true.iter().sum::<f64>() / y_true.len() as f64;
     let ss_tot: f64 = y_true.iter().map(|y| (y - mean).powi(2)).sum();
-    let ss_res: f64 = y_true.iter().zip(y_pred).map(|(y, p)| (y - p).powi(2)).sum();
+    let ss_res: f64 = y_true
+        .iter()
+        .zip(y_pred)
+        .map(|(y, p)| (y - p).powi(2))
+        .sum();
     if ss_tot == 0.0 {
         1.0
     } else {
@@ -81,7 +85,11 @@ fn logistic_model(num_features: usize) -> LogisticRegression {
 
 fn nn_model(num_features: usize, hidden_size: usize) -> NeuralNet {
     let hidden_weights: Vec<Vec<f64>> = (0..hidden_size)
-        .map(|h| (0..num_features).map(|i| 0.2 * ((h + i + 1) as f64) * if (h + i) % 2 == 0 { 1.0 } else { -1.0 }).collect())
+        .map(|h| {
+            (0..num_features)
+                .map(|i| 0.2 * ((h + i + 1) as f64) * if (h + i) % 2 == 0 { 1.0 } else { -1.0 })
+                .collect()
+        })
         .collect();
     let hidden_biases: Vec<f64> = (0..hidden_size).map(|h| 0.05 * (h as f64)).collect();
     let hidden = DenseLayer::new(hidden_weights, hidden_biases, Activation::Sigmoid);
@@ -92,9 +100,16 @@ fn nn_model(num_features: usize, hidden_size: usize) -> NeuralNet {
     NeuralNet::new(vec![hidden, output])
 }
 
-pub fn compare_linear_regression(preset: Preset, num_features: usize, num_samples: usize, seed: u64) -> Result<MlComparison> {
+pub fn compare_linear_regression(
+    preset: Preset,
+    num_features: usize,
+    num_samples: usize,
+    seed: u64,
+) -> Result<MlComparison> {
     if num_samples == 0 {
-        return Err(heip_core::HeipError::InvalidParameter("num_samples must be at least 1".to_string()));
+        return Err(heip_core::HeipError::InvalidParameter(
+            "num_samples must be at least 1".to_string(),
+        ));
     }
     let model = linear_model(num_features);
     let mut ctx = Context::new(ContextParams::Ckks(ckks_params_at_least(preset, 1)))?;
@@ -107,7 +122,9 @@ pub fn compare_linear_regression(preset: Preset, num_features: usize, num_sample
 
     let start_plain = Instant::now();
     for s in 0..num_samples {
-        let x: Vec<f64> = (0..num_features).map(|f| synth_feature(seed, s, f)).collect();
+        let x: Vec<f64> = (0..num_features)
+            .map(|f| synth_feature(seed, s, f))
+            .collect();
         let pred = model.predict_plaintext(&x);
         true_labels.push(pred + synth_noise(seed, s));
         plaintext_preds.push(pred);
@@ -117,7 +134,9 @@ pub fn compare_linear_regression(preset: Preset, num_features: usize, num_sample
 
     let start_enc = Instant::now();
     for s in 0..num_samples {
-        let x: Vec<f64> = (0..num_features).map(|f| synth_feature(seed, s, f)).collect();
+        let x: Vec<f64> = (0..num_features)
+            .map(|f| synth_feature(seed, s, f))
+            .collect();
         let x_ct = ctx.encrypt_real(&x)?;
         ct_size = x_ct.serialized_size()?;
         let result_ct = model.predict_encrypted(&ctx, &x_ct)?;
@@ -148,9 +167,16 @@ pub fn compare_linear_regression(preset: Preset, num_features: usize, num_sample
     })
 }
 
-pub fn compare_logistic_regression(preset: Preset, num_features: usize, num_samples: usize, seed: u64) -> Result<MlComparison> {
+pub fn compare_logistic_regression(
+    preset: Preset,
+    num_features: usize,
+    num_samples: usize,
+    seed: u64,
+) -> Result<MlComparison> {
     if num_samples == 0 {
-        return Err(heip_core::HeipError::InvalidParameter("num_samples must be at least 1".to_string()));
+        return Err(heip_core::HeipError::InvalidParameter(
+            "num_samples must be at least 1".to_string(),
+        ));
     }
     let model = logistic_model(num_features);
     let mut ctx = Context::new(ContextParams::Ckks(ckks_params_at_least(preset, 4)))?;
@@ -163,7 +189,9 @@ pub fn compare_logistic_regression(preset: Preset, num_features: usize, num_samp
 
     let start_plain = Instant::now();
     for s in 0..num_samples {
-        let x: Vec<f64> = (0..num_features).map(|f| synth_feature(seed, s, f)).collect();
+        let x: Vec<f64> = (0..num_features)
+            .map(|f| synth_feature(seed, s, f))
+            .collect();
         let pred = model.predict_plaintext(&x);
         true_labels.push((pred + synth_noise(seed, s)).clamp(0.0, 1.0));
         plaintext_preds.push(pred);
@@ -173,7 +201,9 @@ pub fn compare_logistic_regression(preset: Preset, num_features: usize, num_samp
 
     let start_enc = Instant::now();
     for s in 0..num_samples {
-        let x: Vec<f64> = (0..num_features).map(|f| synth_feature(seed, s, f)).collect();
+        let x: Vec<f64> = (0..num_features)
+            .map(|f| synth_feature(seed, s, f))
+            .collect();
         let x_ct = ctx.encrypt_real(&x)?;
         ct_size = x_ct.serialized_size()?;
         let result_ct = model.predict_encrypted(&ctx, &x_ct)?;
@@ -204,9 +234,17 @@ pub fn compare_logistic_regression(preset: Preset, num_features: usize, num_samp
     })
 }
 
-pub fn compare_neural_net(preset: Preset, num_features: usize, hidden_size: usize, num_samples: usize, seed: u64) -> Result<MlComparison> {
+pub fn compare_neural_net(
+    preset: Preset,
+    num_features: usize,
+    hidden_size: usize,
+    num_samples: usize,
+    seed: u64,
+) -> Result<MlComparison> {
     if num_samples == 0 {
-        return Err(heip_core::HeipError::InvalidParameter("num_samples must be at least 1".to_string()));
+        return Err(heip_core::HeipError::InvalidParameter(
+            "num_samples must be at least 1".to_string(),
+        ));
     }
     let net = nn_model(num_features, hidden_size);
     let mut ctx = Context::new(ContextParams::Ckks(ckks_params_at_least(preset, 5)))?;
@@ -219,7 +257,9 @@ pub fn compare_neural_net(preset: Preset, num_features: usize, hidden_size: usiz
 
     let start_plain = Instant::now();
     for s in 0..num_samples {
-        let x: Vec<f64> = (0..num_features).map(|f| synth_feature(seed, s, f)).collect();
+        let x: Vec<f64> = (0..num_features)
+            .map(|f| synth_feature(seed, s, f))
+            .collect();
         let pred = net.predict_plaintext(&x)[0];
         true_labels.push(pred + synth_noise(seed, s));
         plaintext_preds.push(pred);
@@ -229,7 +269,9 @@ pub fn compare_neural_net(preset: Preset, num_features: usize, hidden_size: usiz
 
     let start_enc = Instant::now();
     for s in 0..num_samples {
-        let x: Vec<f64> = (0..num_features).map(|f| synth_feature(seed, s, f)).collect();
+        let x: Vec<f64> = (0..num_features)
+            .map(|f| synth_feature(seed, s, f))
+            .collect();
         let x_ct = ctx.encrypt_real(&x)?;
         ct_size = x_ct.serialized_size()?;
         let result_cts = net.predict_encrypted(&ctx, &x_ct)?;

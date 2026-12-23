@@ -43,7 +43,11 @@ pub fn compute_chain(result: &PipelineResult) -> Vec<ProvenanceLink> {
         stage_hash.hash(&mut chained_hasher);
         running = chained_hasher.finish();
 
-        chain.push(ProvenanceLink { stage_name: stage.name.clone(), stage_hash, chained_hash: running });
+        chain.push(ProvenanceLink {
+            stage_name: stage.name.clone(),
+            stage_hash,
+            chained_hash: running,
+        });
     }
     chain
 }
@@ -55,13 +59,22 @@ pub fn compute_chain(result: &PipelineResult) -> Vec<ProvenanceLink> {
 /// that point.
 pub fn verify_chain(result: &PipelineResult, recorded: &[ProvenanceLink]) -> bool {
     let recomputed = compute_chain(result);
-    recomputed.len() == recorded.len() && recomputed.iter().zip(recorded).all(|(a, b)| a.chained_hash == b.chained_hash)
+    recomputed.len() == recorded.len()
+        && recomputed
+            .iter()
+            .zip(recorded)
+            .all(|(a, b)| a.chained_hash == b.chained_hash)
 }
 
 pub fn render_text(chain: &[ProvenanceLink]) -> String {
-    let mut out = String::from("provenance chain (each hash depends on every prior stage's real recorded content):\n");
+    let mut out = String::from(
+        "provenance chain (each hash depends on every prior stage's real recorded content):\n",
+    );
     for link in chain {
-        out.push_str(&format!("  {:<20} stage_hash={:016x} chained_hash={:016x}\n", link.stage_name, link.stage_hash, link.chained_hash));
+        out.push_str(&format!(
+            "  {:<20} stage_hash={:016x} chained_hash={:016x}\n",
+            link.stage_name, link.stage_hash, link.chained_hash
+        ));
     }
     if let Some(last) = chain.last() {
         out.push_str(&format!("\nfinal chained hash: {:016x} — recompute and compare to detect any after-the-fact edit to this result\n", last.chained_hash));

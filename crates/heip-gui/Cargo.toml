@@ -17,6 +17,7 @@ path = "src/main.rs"
 # natively on Windows via Iced rather than needing WSL the way
 # heip-server (and the old Slint UI this replaced) still does.
 [dependencies]
+heip-secure = { path = "../heip-secure" }
 iced = { version = "0.14", features = ["tokio"] }
 serde_json = "1"
 ureq = { version = "2", features = ["json"] }

@@ -35,7 +35,11 @@ pub fn weighted_sum_plaintext(x: &[f64], weights: &[f64]) -> f64 {
 /// A weighted aggregation (e.g. a scored/weighted average's numerator):
 /// `sum(x[i] * weights[i])` via `dot_product(x, weights)`. Costs 1
 /// multiplicative level.
-pub fn weighted_sum_encrypted(ctx: &Context, x_ct: &Ciphertext, weights: &[f64]) -> Result<Ciphertext> {
+pub fn weighted_sum_encrypted(
+    ctx: &Context,
+    x_ct: &Ciphertext,
+    weights: &[f64],
+) -> Result<Ciphertext> {
     let weights_ct = ctx.encrypt_real(weights)?;
     ctx.dot_product(x_ct, &weights_ct)
 }
@@ -83,7 +87,11 @@ pub fn l2_distance_squared_plaintext(a: &[f64], b: &[f64]) -> f64 {
 
 /// `sum((a - b)^2)`, computed as `dot_product(a - b, a - b)`. Costs 1
 /// multiplicative level. No rotation keys needed.
-pub fn l2_distance_squared_encrypted(ctx: &Context, a_ct: &Ciphertext, b_ct: &Ciphertext) -> Result<Ciphertext> {
+pub fn l2_distance_squared_encrypted(
+    ctx: &Context,
+    a_ct: &Ciphertext,
+    b_ct: &Ciphertext,
+) -> Result<Ciphertext> {
     let diff_ct = ctx.sub(a_ct, b_ct)?;
     ctx.dot_product(&diff_ct, &diff_ct)
 }
@@ -94,7 +102,11 @@ mod tests {
     use heip_core::{CkksParams, ContextParams, Preset};
 
     fn test_ctx(mult_depth: u32) -> Context {
-        let mut ctx = Context::new(ContextParams::Ckks(CkksParams { mult_depth, ..Preset::Balanced.ckks() })).unwrap();
+        let mut ctx = Context::new(ContextParams::Ckks(CkksParams {
+            mult_depth,
+            ..Preset::Balanced.ckks()
+        }))
+        .unwrap();
         ctx.key_gen().unwrap();
         ctx
     }
@@ -104,7 +116,9 @@ mod tests {
         let ctx = test_ctx(1);
         let x = vec![1.0, 2.0, 3.0, 4.0];
         let x_ct = ctx.encrypt_real(&x).unwrap();
-        let result = ctx.decrypt_real(&sum_encrypted(&ctx, &x_ct, x.len()).unwrap()).unwrap();
+        let result = ctx
+            .decrypt_real(&sum_encrypted(&ctx, &x_ct, x.len()).unwrap())
+            .unwrap();
         assert!((result[0] - sum_plaintext(&x)).abs() < 1e-6);
     }
 
@@ -114,7 +128,9 @@ mod tests {
         let x = vec![1.0, 2.0, 3.0, 4.0];
         let weights = vec![0.5, 1.5, -1.0, 2.0];
         let x_ct = ctx.encrypt_real(&x).unwrap();
-        let result = ctx.decrypt_real(&weighted_sum_encrypted(&ctx, &x_ct, &weights).unwrap()).unwrap();
+        let result = ctx
+            .decrypt_real(&weighted_sum_encrypted(&ctx, &x_ct, &weights).unwrap())
+            .unwrap();
         assert!((result[0] - weighted_sum_plaintext(&x, &weights)).abs() < 1e-6);
     }
 
@@ -123,7 +139,9 @@ mod tests {
         let ctx = test_ctx(2);
         let x = vec![1.0, 2.0, 3.0, 4.0];
         let x_ct = ctx.encrypt_real(&x).unwrap();
-        let result = ctx.decrypt_real(&mean_encrypted(&ctx, &x_ct, x.len()).unwrap()).unwrap();
+        let result = ctx
+            .decrypt_real(&mean_encrypted(&ctx, &x_ct, x.len()).unwrap())
+            .unwrap();
         assert!((result[0] - mean_plaintext(&x)).abs() < 1e-6);
     }
 
@@ -132,8 +150,15 @@ mod tests {
         let ctx = test_ctx(3);
         let x = vec![1.0, 2.0, 3.0, 4.0];
         let x_ct = ctx.encrypt_real(&x).unwrap();
-        let result = ctx.decrypt_real(&variance_encrypted(&ctx, &x_ct, x.len()).unwrap()).unwrap();
-        assert!((result[0] - variance_plaintext(&x)).abs() < 1e-6, "got {} expected {}", result[0], variance_plaintext(&x));
+        let result = ctx
+            .decrypt_real(&variance_encrypted(&ctx, &x_ct, x.len()).unwrap())
+            .unwrap();
+        assert!(
+            (result[0] - variance_plaintext(&x)).abs() < 1e-6,
+            "got {} expected {}",
+            result[0],
+            variance_plaintext(&x)
+        );
     }
 
     #[test]
@@ -143,7 +168,9 @@ mod tests {
         let b = vec![4.0, 3.0, 2.0, 1.0];
         let a_ct = ctx.encrypt_real(&a).unwrap();
         let b_ct = ctx.encrypt_real(&b).unwrap();
-        let result = ctx.decrypt_real(&l2_distance_squared_encrypted(&ctx, &a_ct, &b_ct).unwrap()).unwrap();
+        let result = ctx
+            .decrypt_real(&l2_distance_squared_encrypted(&ctx, &a_ct, &b_ct).unwrap())
+            .unwrap();
         assert!((result[0] - l2_distance_squared_plaintext(&a, &b)).abs() < 1e-6);
     }
 }

@@ -38,7 +38,11 @@ pub struct Finding {
 }
 
 fn f(domain: Domain, severity: Severity, message: &str) -> Finding {
-    Finding { domain, severity, message: message.to_string() }
+    Finding {
+        domain,
+        severity,
+        message: message.to_string(),
+    }
 }
 
 /// Runs the three-domain analysis for a concrete parameter set. Actually
@@ -52,13 +56,23 @@ pub fn analyze(params: &ContextParams) -> Vec<Finding> {
             crate::validate::Severity::Error => Severity::Critical,
             crate::validate::Severity::Warning => Severity::Warning,
         };
-        findings.push(Finding { domain: Domain::Cryptographic, severity, message: issue.message });
+        findings.push(Finding {
+            domain: Domain::Cryptographic,
+            severity,
+            message: issue.message,
+        });
     }
 
     match Context::new(params.clone()) {
         Ok(ctx) => {
             let est = ctx.estimate();
-            if est.security_bits < 128 {
+            if est.security_bits == 0 {
+                findings.push(f(
+                    Domain::Cryptographic,
+                    Severity::Critical,
+                    "security level is unknown: the ring_dim override disables OpenFHE's security check",
+                ));
+            } else if est.security_bits < 128 {
                 findings.push(f(
                     Domain::Cryptographic,
                     Severity::Critical,
@@ -73,7 +87,11 @@ pub fn analyze(params: &ContextParams) -> Vec<Finding> {
             }
         }
         Err(e) => {
-            findings.push(f(Domain::Cryptographic, Severity::Critical, &format!("parameters do not construct a valid context: {e}")));
+            findings.push(f(
+                Domain::Cryptographic,
+                Severity::Critical,
+                &format!("parameters do not construct a valid context: {e}"),
+            ));
         }
     }
 
@@ -106,13 +124,13 @@ pub fn analyze(params: &ContextParams) -> Vec<Finding> {
 
     findings.push(f(
         Domain::Implementation,
-        Severity::Critical,
-        "heip-server (crates/heip-server/src/main.rs) performs no authentication: any client that can reach the port can submit computation requests (heip-server's own doc comment: \"no persistence or auth — anyone who can reach the port can use it\")",
+        Severity::Warning,
+        "heip-server (crates/heip-server/src/main.rs) listens on loopback without authentication by default, so any local process can use it; other addresses require HEIP_SERVER_TOKEN, which is sent over plain HTTP — put TLS in front of it on an untrusted network",
     ));
     findings.push(f(
         Domain::Implementation,
         Severity::Info,
-        "no rate limiting exists in heip-server — a network-adjacent party could submit unbounded computation requests; this is a resource-exhaustion (DoS) surface, not a confidentiality one, since the server still never has the secret key",
+        "heip-server limits the size of each request but not how many are sent — a client that is allowed in can still keep it busy; this is a resource-exhaustion (DoS) surface, not a confidentiality one, since the server still never has the secret key",
     ));
     findings.push(f(
         Domain::Implementation,
@@ -141,14 +159,34 @@ fn domain_label(d: Domain) -> &'static str {
 
 pub fn render_text(findings: &[Finding]) -> String {
     let mut out = String::new();
-    for domain in [Domain::Cryptographic, Domain::ApplicationPrivacy, Domain::Implementation] {
-        out.push_str(&format!("\n{}\n{}\n", domain_label(domain), "-".repeat(domain_label(domain).len())));
+    for domain in [
+        Domain::Cryptographic,
+        Domain::ApplicationPrivacy,
+        Domain::Implementation,
+    ] {
+        out.push_str(&format!(
+            "\n{}\n{}\n",
+            domain_label(domain),
+            "-".repeat(domain_label(domain).len())
+        ));
         for finding in findings.iter().filter(|f| f.domain == domain) {
-            out.push_str(&format!("  [{}] {}\n", severity_label(finding.severity), finding.message));
+            out.push_str(&format!(
+                "  [{}] {}\n",
+                severity_label(finding.severity),
+                finding.message
+            ));
         }
     }
-    let critical = findings.iter().filter(|f| f.severity == Severity::Critical).count();
-    let warning = findings.iter().filter(|f| f.severity == Severity::Warning).count();
-    out.push_str(&format!("\n{critical} critical, {warning} warning finding(s)\n"));
+    let critical = findings
+        .iter()
+        .filter(|f| f.severity == Severity::Critical)
+        .count();
+    let warning = findings
+        .iter()
+        .filter(|f| f.severity == Severity::Warning)
+        .count();
+    out.push_str(&format!(
+        "\n{critical} critical, {warning} warning finding(s)\n"
+    ));
     out
 }

@@ -45,7 +45,11 @@ pub struct SideChannelReport {
 fn stats_for(op: &str, class: &str, samples_ns: &[u64], rss_deltas: &[i64]) -> ClassStats {
     let n = samples_ns.len();
     let mean = samples_ns.iter().sum::<u64>() as f64 / n as f64;
-    let variance = samples_ns.iter().map(|&x| (x as f64 - mean).powi(2)).sum::<f64>() / n as f64;
+    let variance = samples_ns
+        .iter()
+        .map(|&x| (x as f64 - mean).powi(2))
+        .sum::<f64>()
+        / n as f64;
     let stddev = variance.sqrt();
     let margin = 1.96 * stddev / (n as f64).sqrt();
     let mean_rss_delta = rss_deltas.iter().sum::<i64>() as f64 / n as f64;
@@ -77,12 +81,18 @@ pub fn run(op: &str, vector_len: usize, trials: u32, warmup: u32) -> Result<Side
         ));
     }
     let slots = vector_len.max(2).next_power_of_two();
-    let mut ctx = Context::new(ContextParams::Ckks(CkksParams { batch_size: slots as u32, mult_depth: 2, ..Preset::Balanced.ckks() }))?;
+    let mut ctx = Context::new(ContextParams::Ckks(CkksParams {
+        batch_size: slots as u32,
+        mult_depth: 2,
+        ..Preset::Balanced.ckks()
+    }))?;
     ctx.key_gen()?;
     ctx.gen_rotation_keys(&[1])?;
 
     let zero_values = vec![0.0f64; slots];
-    let large_values: Vec<f64> = (0..slots).map(|i| 1.0e6 * ((i as f64 + 1.0) * 0.618_034).fract() - 5.0e5).collect();
+    let large_values: Vec<f64> = (0..slots)
+        .map(|i| 1.0e6 * ((i as f64 + 1.0) * 0.618_034).fract() - 5.0e5)
+        .collect();
 
     let mut sys = System::new();
     let pid = sysinfo::get_current_pid().expect("current pid must be resolvable");
@@ -119,10 +129,20 @@ pub fn run(op: &str, vector_len: usize, trials: u32, warmup: u32) -> Result<Side
     let large_stats = stats_for(op, "large-magnitude", &large_ns, &large_rss);
     let distinguishable = !overlaps(&zero_stats, &large_stats);
 
-    Ok(SideChannelReport { op: op.to_string(), classes: vec![zero_stats, large_stats], timing_distinguishable_at_95pct: distinguishable })
+    Ok(SideChannelReport {
+        op: op.to_string(),
+        classes: vec![zero_stats, large_stats],
+        timing_distinguishable_at_95pct: distinguishable,
+    })
 }
 
-fn run_once(ctx: &Context, op: &str, values: &[f64], ct_a: &heip_core::Ciphertext, ct_b: &heip_core::Ciphertext) -> Result<()> {
+fn run_once(
+    ctx: &Context,
+    op: &str,
+    values: &[f64],
+    ct_a: &heip_core::Ciphertext,
+    ct_b: &heip_core::Ciphertext,
+) -> Result<()> {
     match op {
         "encrypt" => {
             ctx.encrypt_real(values)?;
@@ -137,7 +157,9 @@ fn run_once(ctx: &Context, op: &str, values: &[f64], ct_a: &heip_core::Ciphertex
             ctx.rotate(ct_a, 1)?;
         }
         other => {
-            return Err(heip_core::HeipError::InvalidParameter(format!("unknown op '{other}' (expected encrypt/add/mul/rotate)")));
+            return Err(heip_core::HeipError::InvalidParameter(format!(
+                "unknown op '{other}' (expected encrypt/add/mul/rotate)"
+            )));
         }
     }
     Ok(())

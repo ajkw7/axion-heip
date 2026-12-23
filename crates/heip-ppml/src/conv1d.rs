@@ -22,7 +22,12 @@ impl Conv1DLayer {
     pub fn new(kernel: Vec<f64>, bias: f64, stride: usize, activation: Activation) -> Self {
         assert!(!kernel.is_empty(), "kernel must be non-empty");
         assert!(stride >= 1, "stride must be at least 1");
-        Self { kernel, bias, stride, activation }
+        Self {
+            kernel,
+            bias,
+            stride,
+            activation,
+        }
     }
 
     pub fn output_len(&self, input_len: usize) -> usize {
@@ -37,7 +42,13 @@ impl Conv1DLayer {
         (0..self.output_len(x.len()))
             .map(|p| {
                 let start = p * self.stride;
-                let z = self.kernel.iter().zip(&x[start..start + self.kernel.len()]).map(|(k, v)| k * v).sum::<f64>() + self.bias;
+                let z = self
+                    .kernel
+                    .iter()
+                    .zip(&x[start..start + self.kernel.len()])
+                    .map(|(k, v)| k * v)
+                    .sum::<f64>()
+                    + self.bias;
                 self.activation.apply_plaintext(z)
             })
             .collect()
@@ -49,7 +60,12 @@ impl Conv1DLayer {
     /// `stride` up to `(output_len - 1) * stride`), then reduced against
     /// the kernel (zero-padded to `input_len`, encrypted once and reused
     /// across positions) with `Context::dot_product`.
-    pub fn forward_encrypted(&self, ctx: &Context, x_ct: &Ciphertext, input_len: usize) -> Result<Vec<Ciphertext>> {
+    pub fn forward_encrypted(
+        &self,
+        ctx: &Context,
+        x_ct: &Ciphertext,
+        input_len: usize,
+    ) -> Result<Vec<Ciphertext>> {
         if x_ct.len() != input_len {
             return Err(HeipError::InvalidParameter(format!(
                 "input has {} slots but forward_encrypted was called with input_len {input_len}",
@@ -115,7 +131,11 @@ mod tests {
         assert_eq!(result_cts.len(), expected.len());
         for (ct, exp) in result_cts.iter().zip(&expected) {
             let decoded = ctx.decrypt_real(ct).unwrap();
-            assert!((decoded[0] - exp).abs() < 1e-6, "got {} expected {exp}", decoded[0]);
+            assert!(
+                (decoded[0] - exp).abs() < 1e-6,
+                "got {} expected {exp}",
+                decoded[0]
+            );
         }
     }
 }
