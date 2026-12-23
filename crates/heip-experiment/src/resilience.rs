@@ -9,26 +9,24 @@
 //! of restarting.
 //!
 //! **Resource management**: `max_parallel` bounds how many pipelines run
-//! concurrently (each spawns its own `heip_core::Context` with
-//! independently-generated keys — safe to run concurrently, unlike
-//! `heip-algorithms::multi_client`'s scenario of multiple contexts
-//! sharing one key tag). `timeout_secs` bounds how long any single
-//! pipeline is allowed to run. **Stated honestly**: a timed-out pipeline
-//! is reported as failed, but its background thread is NOT forcibly
-//! killed — there's no safe way to cancel an in-flight OpenFHE FFI call
-//! from Rust, so the thread keeps running (and will still write its
-//! result to the checkpoint when/if it finishes) rather than risk
-//! corrupting C++-side state by killing it mid-operation. CPU-thread caps
+//! concurrently. An OpenFHE call can't be interrupted, so each pipeline
+//! runs in a process of its own (see `heip_worker`), which is killed once
+//! `timeout_secs` have passed for it. The program that runs a matrix has to
+//! call [`serve_if_worker`] first thing in its `main`. CPU-thread caps
 //! beyond `max_parallel` and a RAM limit aren't implemented — enforcing
 //! either for real would mean OS-level cgroup/job-object integration,
 //! out of scope for this pass. "GPU policy" is not applicable: nothing in
 //! this codebase runs on a GPU (OpenFHE here is CPU-only).
 
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use heip_advisor::TargetSecurityBits;
+use heip_worker::{CallError, Worker};
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 
 use crate::pipeline::{run_pipeline, PipelineConfig, PipelineResult};
 
@@ -92,10 +90,63 @@ pub enum SizeOutcome {
     Failed { error: String },
 }
 
+/// Makes this process run a pipeline for [`run_resumable_matrix`], if that is
+/// what it was started for. Otherwise it returns at once.
+pub fn serve_if_worker() {
+    if std::env::args().nth(1).as_deref() == Some(heip_worker::WORKER_ARG) {
+        heip_worker::serve(|request| answer(&request));
+    }
+}
+
+fn answer(request: &Value) -> Value {
+    let result = parse_request(request).and_then(|config| run_pipeline(&config).map_err(|e| e.to_string()));
+    match result {
+        Ok(result) => json!({ "ok": PipelineResultJson::from(&result) }),
+        Err(error) => json!({ "error": error }),
+    }
+}
+
+fn request(config: &PipelineConfig) -> Value {
+    let security = match config.target_security {
+        TargetSecurityBits::Bits128 => 128,
+        TargetSecurityBits::Bits192 => 192,
+        TargetSecurityBits::Bits256 => 256,
+    };
+    json!({ "num_samples": config.num_samples, "num_features": config.num_features, "seed": config.seed, "security": security })
+}
+
+fn parse_request(request: &Value) -> Result<PipelineConfig, String> {
+    let number = |name: &str| request[name].as_u64().ok_or_else(|| format!("missing {name}"));
+    let size = |name: &str| number(name).and_then(|n| usize::try_from(n).map_err(|e| e.to_string()));
+    let target_security = match number("security")? {
+        128 => TargetSecurityBits::Bits128,
+        192 => TargetSecurityBits::Bits192,
+        256 => TargetSecurityBits::Bits256,
+        other => return Err(format!("unknown security level {other}")),
+    };
+    Ok(PipelineConfig { num_samples: size("num_samples")?, num_features: size("num_features")?, seed: number("seed")?, target_security })
+}
+
+/// Runs one pipeline in a new process, which is gone when this returns.
+fn run_in_worker(command: std::io::Result<Command>, request: &Value, limit: Duration) -> Result<PipelineResultJson, SizeOutcome> {
+    let failed = |error: String| SizeOutcome::Failed { error };
+    let mut worker = command.and_then(Worker::spawn).map_err(|e| failed(format!("can't start a process: {e}")))?;
+    let mut reply = worker.call(request, limit, || false).map_err(|e| match e {
+        CallError::TimedOut => SizeOutcome::TimedOut,
+        CallError::Abandoned => failed("the pipeline was stopped".to_string()),
+        CallError::Failed(how) => failed(format!("the pipeline ended unexpectedly: {how}")),
+    })?;
+    if let Some(error) = reply["error"].as_str() {
+        return Err(failed(error.to_string()));
+    }
+    serde_json::from_value(reply["ok"].take()).map_err(|e| failed(format!("invalid result: {e}")))
+}
+
 /// Runs one pipeline per size, resuming from `checkpoint_path` if it
 /// already has entries for some sizes, running the rest up to
-/// `max_parallel` at a time, each bounded by `timeout_secs`. Returns
-/// outcomes in the same order as `sizes`.
+/// `max_parallel` at a time, each for at most `timeout_secs`. Returns
+/// outcomes in the same order as `sizes`. Needs [`serve_if_worker`] in the
+/// program's `main`.
 pub fn run_resumable_matrix(
     sizes: &[usize],
     num_features: usize,
@@ -105,61 +156,58 @@ pub fn run_resumable_matrix(
     timeout_secs: u64,
     max_parallel: usize,
 ) -> Vec<(usize, SizeOutcome)> {
+    let limit = Duration::from_secs(timeout_secs.max(1));
+    run_matrix(sizes, checkpoint_path, max_parallel, |num_samples| {
+        let config = PipelineConfig { num_samples, num_features, seed, target_security };
+        run_in_worker(heip_worker::this_program(), &request(&config), limit)
+    })
+}
+
+fn run_matrix(
+    sizes: &[usize],
+    checkpoint_path: &str,
+    max_parallel: usize,
+    run: impl Fn(usize) -> Result<PipelineResultJson, SizeOutcome> + Sync,
+) -> Vec<(usize, SizeOutcome)> {
     let mut checkpoint = load_checkpoint(checkpoint_path);
-    let already_done: std::collections::HashSet<usize> = checkpoint.iter().map(|e| e.num_samples).collect();
-
-    let remaining: Vec<usize> = sizes.iter().copied().filter(|s| !already_done.contains(s)).collect();
-    let mut outcomes: std::collections::HashMap<usize, SizeOutcome> = sizes
-        .iter()
-        .copied()
-        .filter(|s| already_done.contains(s))
-        .map(|s| (s, SizeOutcome::Skipped { reason: "already in checkpoint".to_string() }))
-        .collect();
-
-    let max_parallel = max_parallel.max(1);
-    for chunk in remaining.chunks(max_parallel) {
-        let (tx, rx) = mpsc::channel();
-        for &num_samples in chunk {
-            let tx = tx.clone();
-            std::thread::spawn(move || {
-                let config = PipelineConfig { num_samples, num_features, seed, target_security };
-                let outcome = run_pipeline(&config);
-                let _ = tx.send((num_samples, outcome));
-            });
-        }
-        drop(tx);
-
-        let deadline = Instant::now() + Duration::from_secs(timeout_secs.max(1)) * chunk.len() as u32;
-        let mut received = 0;
-        while received < chunk.len() {
-            let remaining_time = deadline.saturating_duration_since(Instant::now());
-            match rx.recv_timeout(remaining_time.max(Duration::from_millis(1))) {
-                Ok((num_samples, Ok(result))) => {
-                    outcomes.insert(num_samples, SizeOutcome::Completed { verified: result.verified });
-                    checkpoint.push(CheckpointEntry { num_samples, result: (&result).into() });
-                    let _ = save_checkpoint_atomic(checkpoint_path, &checkpoint);
-                    received += 1;
-                }
-                Ok((num_samples, Err(e))) => {
-                    outcomes.insert(num_samples, SizeOutcome::Failed { error: e.to_string() });
-                    received += 1;
-                }
-                Err(_) => {
-                    // Channel timed out — mark every size in this chunk
-                    // that hasn't reported back yet as timed out. Their
-                    // threads are still running (see module docs on why
-                    // they aren't killed) and may still write a late
-                    // checkpoint entry if/when they finish.
-                    for &num_samples in chunk {
-                        outcomes.entry(num_samples).or_insert(SizeOutcome::TimedOut);
-                    }
-                    break;
-                }
-            }
+    let mut outcomes: std::collections::HashMap<usize, SizeOutcome> =
+        checkpoint.iter().map(|e| (e.num_samples, SizeOutcome::Skipped { reason: "already in checkpoint".to_string() })).collect();
+    let mut remaining: Vec<usize> = Vec::new();
+    for &size in sizes {
+        if !outcomes.contains_key(&size) && !remaining.contains(&size) {
+            remaining.push(size);
         }
     }
 
-    sizes.iter().map(|&s| (s, outcomes.remove(&s).unwrap_or(SizeOutcome::Failed { error: "no outcome recorded".to_string() }))).collect()
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        let (tx, rx) = mpsc::channel();
+        for _ in 0..max_parallel.clamp(1, remaining.len().max(1)) {
+            let (tx, next, remaining, run) = (tx.clone(), &next, &remaining, &run);
+            scope.spawn(move || {
+                while let Some(&num_samples) = remaining.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let _ = tx.send((num_samples, run(num_samples)));
+                }
+            });
+        }
+        drop(tx);
+        for (num_samples, result) in rx {
+            let outcome = match result {
+                Ok(result) => {
+                    let verified = result.verified;
+                    checkpoint.push(CheckpointEntry { num_samples, result });
+                    if let Err(e) = save_checkpoint_atomic(checkpoint_path, &checkpoint) {
+                        eprintln!("can't save the checkpoint {checkpoint_path}: {e}");
+                    }
+                    SizeOutcome::Completed { verified }
+                }
+                Err(outcome) => outcome,
+            };
+            outcomes.insert(num_samples, outcome);
+        }
+    });
+
+    sizes.iter().map(|&s| (s, outcomes.get(&s).cloned().unwrap_or(SizeOutcome::Failed { error: "no outcome recorded".to_string() }))).collect()
 }
 
 pub fn render_text(outcomes: &[(usize, SizeOutcome)]) -> String {
@@ -174,4 +222,77 @@ pub fn render_text(outcomes: &[(usize, SizeOutcome)]) -> String {
         out.push_str(&format!("  num_samples={size:<6} {line}\n"));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use super::*;
+
+    const ROLE: &str = "HEIP_TEST_MATRIX_ROLE";
+
+    /// Not a test: what the processes started by the tests below run.
+    #[test]
+    fn other_process() {
+        match std::env::var(ROLE).as_deref() {
+            Ok("pipeline") => heip_worker::serve(|request| answer(&request)),
+            // Like an OpenFHE call that never returns.
+            Ok("hang") => heip_worker::serve(|_| loop {
+                std::hint::spin_loop();
+            }),
+            _ => {}
+        }
+    }
+
+    fn start(role: &str) -> std::io::Result<Command> {
+        let mut command = Command::new(std::env::current_exe()?);
+        command.args(["--exact", "resilience::tests::other_process", "--nocapture"]).env(ROLE, role);
+        Ok(command)
+    }
+
+    fn config(num_samples: usize) -> PipelineConfig {
+        PipelineConfig { num_samples, num_features: 2, seed: 1, target_security: TargetSecurityBits::Bits128 }
+    }
+
+    fn checkpoint(name: &str) -> String {
+        let path = std::env::temp_dir().join(format!("heip-matrix-{name}-{}.json", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        path.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn a_timed_out_size_is_stopped_and_the_others_are_kept() {
+        let path = checkpoint("timeout");
+        let run = |hanging: Option<usize>| {
+            run_matrix(&[2, 3, 4, 2], &path, 2, |n| {
+                let (role, limit) = if Some(n) == hanging { ("hang", 1) } else { ("pipeline", 120) };
+                run_in_worker(start(role), &request(&config(n)), Duration::from_secs(limit))
+            })
+        };
+        let begin = Instant::now();
+        let outcomes = run(Some(3));
+        assert!(begin.elapsed() < Duration::from_secs(100), "the hanging process was waited for");
+        assert_eq!(outcomes.iter().map(|(size, _)| *size).collect::<Vec<_>>(), [2, 3, 4, 2]);
+        assert!(matches!(outcomes[0].1, SizeOutcome::Completed { verified: true }), "{outcomes:?}");
+        assert!(matches!(outcomes[1].1, SizeOutcome::TimedOut), "{outcomes:?}");
+        assert!(matches!(outcomes[2].1, SizeOutcome::Completed { verified: true }), "{outcomes:?}");
+
+        // Only the size that was stopped is run again.
+        let outcomes = run(None);
+        assert!(matches!(outcomes[0].1, SizeOutcome::Skipped { .. }), "{outcomes:?}");
+        assert!(matches!(outcomes[1].1, SizeOutcome::Completed { verified: true }), "{outcomes:?}");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn requests_keep_every_setting() {
+        for target_security in [TargetSecurityBits::Bits128, TargetSecurityBits::Bits192, TargetSecurityBits::Bits256] {
+            let config = PipelineConfig { num_samples: 5, num_features: 7, seed: u64::MAX, target_security };
+            let parsed = parse_request(&request(&config)).unwrap();
+            assert_eq!((parsed.num_samples, parsed.num_features, parsed.seed), (5, 7, u64::MAX));
+            assert_eq!(parsed.target_security, target_security);
+        }
+        assert!(parse_request(&json!({})).is_err());
+    }
 }

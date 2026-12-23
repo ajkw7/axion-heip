@@ -193,3 +193,54 @@ fn insert_sample(conn: &Connection, run_id: i64, s: &Sample) -> BenchResult<()> 
     .map_err(BenchError::Sqlite)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::ReportEnvironment;
+
+    fn sample(scheme: &str, vector_len: usize) -> Sample {
+        Sample {
+            scheme: scheme.to_string(),
+            preset: "balanced".to_string(),
+            vector_len,
+            mult_depth: 3,
+            ring_dimension: 16384,
+            security_bits: 128,
+            iterations: 2,
+            encrypt_time_ns: 1,
+            decrypt_time_ns: 2,
+            add_time_ns: 3,
+            mul_time_ns: 4,
+            rotate_time_ns: 5,
+            dot_product_time_ns: 6,
+            throughput_ops_per_sec: 7.5,
+            ciphertext_size_bytes: 8,
+            memory_rss_bytes: 9,
+            memory_delta_bytes: -10,
+            cpu_percent: 11.5,
+            timestamp_ms: 1_700_000_000_123,
+        }
+    }
+
+    #[test]
+    fn runs_accumulate_and_read_back_unchanged() {
+        let path = std::env::temp_dir().join(format!("heip_bench_test_{}.sqlite", std::process::id()));
+        std::fs::remove_file(&path).ok();
+        let first = vec![sample("ckks", 4), sample("bfv", 8)];
+        let second = vec![sample("ckks", 16)];
+        for samples in [&first, &second] {
+            let report = BenchReport { generated_at_ms: 1_700_000_000_000, heip_version: "test".to_string(), environment: ReportEnvironment::capture(), samples: samples.clone() };
+            write(&report, &path).unwrap();
+        }
+
+        let runs = list_runs(&path).unwrap();
+        assert_eq!(runs.iter().map(|r| (r.generated_at_ms, r.sample_count)).collect::<Vec<_>>(), [(1_700_000_000_000, 1), (1_700_000_000_000, 2)]);
+
+        let find = |filter: SampleFilter| format!("{:?}", query_samples(&path, &filter).unwrap());
+        assert_eq!(find(SampleFilter { run_id: Some(runs[1].id), ..Default::default() }), format!("{first:?}"));
+        assert_eq!(find(SampleFilter { scheme: Some("ckks".to_string()), preset: Some("balanced".to_string()), run_id: Some(runs[0].id) }), format!("{second:?}"));
+        assert_eq!(find(SampleFilter { scheme: Some("' OR 1=1 --".to_string()), ..Default::default() }), "[]");
+        std::fs::remove_file(&path).ok();
+    }
+}

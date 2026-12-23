@@ -23,6 +23,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  OPENFHE_VERSION: v1.6.2 # keep in step with scripts/setup.sh and scripts/setup-windows.sh
 
 jobs:
   build-linux:
@@ -41,13 +42,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/openfhe
-          key: openfhe-linux-x86_64-mb4-v1
+          key: openfhe-linux-x86_64-mb4-${{ env.OPENFHE_VERSION }}
 
       - name: Build and install OpenFHE from source
         if: steps.openfhe-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$HOME/src"
-          git clone --depth 1 https://github.com/openfheorg/openfhe-development.git "$HOME/src/openfhe-development"
+          git clone --depth 1 --branch "$OPENFHE_VERSION" https://github.com/openfheorg/openfhe-development.git "$HOME/src/openfhe-development"
           mkdir -p "$HOME/src/openfhe-development/build"
           cd "$HOME/src/openfhe-development/build"
           cmake .. \
@@ -72,12 +73,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Build release binaries
-        run: cargo build --release -p heip-server -p heip-grpc -p heip-gui
+        run: cargo build --release -p heip-server -p heip-grpc -p heip-gui -p heip-secure
 
       - name: Package Linux archive
         run: |
           mkdir -p dist/pkg
-          cp target/release/heip-server target/release/heip-grpc-server target/release/heip-gui dist/pkg/
+          cp target/release/heip-server target/release/heip-grpc-server target/release/heip-gui target/release/heip-audit target/release/heip-token dist/pkg/
           cp README.md dist/pkg/
           tar -C dist/pkg -czf dist/axion-heip-${{ inputs.tag }}-x86_64-unknown-linux-gnu.tar.gz .
 
@@ -98,8 +99,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
-      - name: Build Windows GUI
-        run: cargo build --release -p heip-gui
+      - name: Build Windows GUI and command-line tools
+        run: cargo build --release -p heip-gui -p heip-secure
 
       - name: Compile Inno Setup wizard
         run: |
@@ -122,7 +123,7 @@ jobs:
       - name: Package Windows release artifacts
         run: |
           New-Item -ItemType Directory -Force -Path release, release/gui | Out-Null
-          Copy-Item target\release\heip-gui.exe release\gui\
+          Copy-Item target\release\heip-gui.exe, target\release\heip-audit.exe, target\release\heip-token.exe release\gui\
           Copy-Item README.md release\gui\
           Compress-Archive -Path release\gui\* -DestinationPath "release\axion-heip-gui-${{ inputs.tag }}-windows-x64.zip"
           Remove-Item -Recurse -Force release\gui
@@ -141,15 +142,54 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
 
+      - name: Generate CycloneDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: artifacts/${{ github.event.repository.name }}-${{ inputs.tag }}.cdx.json
+          upload-artifact: false
+
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: artifacts/${{ github.event.repository.name }}-${{ inputs.tag }}.spdx.json
+          upload-artifact: false
+
       - name: Generate SHA256SUMS.txt
         working-directory: artifacts
-        run: sha256sum * > SHA256SUMS.txt
+        run: find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' ! -name '*.sigstore.json' -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS.txt
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign release artifacts with Cosign (keyless)
+        working-directory: artifacts
+        run: |
+          for f in *; do
+            [ -f "$f" ] || continue
+            [[ "$f" == *.sigstore.json ]] && continue
+            cosign sign-blob --yes --bundle "${f}.sigstore.json" "$f"
+          done
+
+      - name: Attest SLSA build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            artifacts/*
+            !artifacts/*.sigstore.json
 
       - uses: softprops/action-gh-release@v2
         with:

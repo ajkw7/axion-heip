@@ -1,4 +1,7 @@
+use std::fmt;
+
 use heip_ffi::ffi;
+use zeroize::Zeroizing;
 
 use crate::ciphertext::Ciphertext;
 use crate::error::{HeipError, Result};
@@ -25,7 +28,7 @@ impl SchemeKind {
         }
     }
 
-    fn to_id(self) -> u8 {
+    pub(crate) fn to_id(self) -> u8 {
         match self {
             SchemeKind::Ckks => 0,
             SchemeKind::Bfv => 1,
@@ -54,6 +57,12 @@ impl SecurityLevel {
     }
 }
 
+/// The level OpenFHE enforces for a context. The shim passes `HEStd_NotSet`
+/// for any explicit `ring_dim`, so nothing is checked in that case.
+fn checked_level(level: SecurityLevel, ring_dim: u32) -> Option<SecurityLevel> {
+    (ring_dim == 0).then_some(level)
+}
+
 /// Parameters for a CKKS (approximate, floating-point) context.
 #[derive(Debug, Clone)]
 pub struct CkksParams {
@@ -61,7 +70,9 @@ pub struct CkksParams {
     pub scale_mod_size: u32,
     pub batch_size: u32,
     pub security_level: SecurityLevel,
-    /// Ring dimension override. 0 lets OpenFHE pick one for `security_level`.
+    /// Ring dimension override. 0 lets OpenFHE pick one for `security_level`;
+    /// anything else turns its security check off, so `security_level` is
+    /// not enforced.
     pub ring_dim: u32,
 }
 
@@ -83,7 +94,9 @@ pub struct IntSchemeParams {
     pub plaintext_modulus: u64,
     pub mult_depth: u32,
     pub security_level: SecurityLevel,
-    /// Ring dimension override. 0 lets OpenFHE pick one for `security_level`.
+    /// Ring dimension override. 0 lets OpenFHE pick one for `security_level`;
+    /// anything else turns its security check off, so `security_level` is
+    /// not enforced.
     pub ring_dim: u32,
 }
 
@@ -212,16 +225,34 @@ pub enum ContextParams {
 /// `Context::rotation_keys_or_empty`), so it's populated as soon as
 /// `key_gen` has run and only empty if the source context never called
 /// `key_gen` or `gen_rotation_keys` at all.
-#[derive(Debug, Clone)]
+///
+/// The secret key is wiped from memory on drop and left out of `Debug`.
+#[derive(Clone)]
 pub struct ContextBundle {
     pub context: Vec<u8>,
     pub public_key: Vec<u8>,
-    pub secret_key: Vec<u8>,
+    pub secret_key: Zeroizing<Vec<u8>>,
     pub eval_mult_key: Vec<u8>,
     pub eval_rotation_keys: Vec<u8>,
     pub scheme: SchemeKind,
     pub mult_depth: u32,
-    pub security_level: SecurityLevel,
+    /// `None` when a `ring_dim` override disabled OpenFHE's security check.
+    pub security_level: Option<SecurityLevel>,
+}
+
+impl fmt::Debug for ContextBundle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ContextBundle")
+            .field("context", &self.context)
+            .field("public_key", &self.public_key)
+            .field("secret_key", &if self.secret_key.is_empty() { "<none>" } else { "<redacted>" })
+            .field("eval_mult_key", &self.eval_mult_key)
+            .field("eval_rotation_keys", &self.eval_rotation_keys)
+            .field("scheme", &self.scheme)
+            .field("mult_depth", &self.mult_depth)
+            .field("security_level", &self.security_level)
+            .finish()
+    }
 }
 
 /// A rough, pre-execution sizing estimate for a [`Context`]'s parameters.
@@ -235,6 +266,8 @@ pub struct ContextEstimate {
     pub scheme: SchemeKind,
     pub ring_dimension: u32,
     pub mult_depth: u32,
+    /// The level OpenFHE checked these parameters against, or 0 if a
+    /// `ring_dim` override disabled that check and the level is unknown.
     pub security_bits: u32,
     pub estimated_ciphertext_bytes: u64,
 }
@@ -247,14 +280,14 @@ pub struct ContextEstimate {
 /// require the caller to pass it back in.
 pub struct Context {
     inner: cxx::UniquePtr<ffi::HeContext>,
-    security_level: SecurityLevel,
+    security_level: Option<SecurityLevel>,
 }
 
 impl Context {
     pub fn new(params: ContextParams) -> Result<Self> {
         let security_level = match &params {
-            ContextParams::Ckks(p) => p.security_level,
-            ContextParams::Bfv(p) | ContextParams::Bgv(p) => p.security_level,
+            ContextParams::Ckks(p) => checked_level(p.security_level, p.ring_dim),
+            ContextParams::Bfv(p) | ContextParams::Bgv(p) => checked_level(p.security_level, p.ring_dim),
         };
         let inner = match params {
             ContextParams::Ckks(p) => ffi::make_ckks_context(
@@ -298,7 +331,7 @@ impl Context {
             security_level.bits(),
             ring_dim,
         )?;
-        Ok(Self { inner, security_level })
+        Ok(Self { inner, security_level: checked_level(security_level, ring_dim) })
     }
 
     /// Rough, pre-execution parameter sizing. See [`ContextEstimate`].
@@ -310,7 +343,7 @@ impl Context {
             scheme: self.scheme(),
             ring_dimension,
             mult_depth,
-            security_bits: self.security_level.bits(),
+            security_bits: self.security_level.map_or(0, SecurityLevel::bits),
             estimated_ciphertext_bytes: 2 * u64::from(ring_dimension) * limbs * 8,
         }
     }
@@ -379,11 +412,13 @@ impl Context {
     }
 
     pub fn mul_scalar_real(&self, a: &Ciphertext, scalar: f64) -> Result<Ciphertext> {
+        self.check_depth_budget(a)?;
         let inner = self.inner.mul_scalar_real(a.raw(), scalar)?;
         Ok(Ciphertext::new(inner, a.len()))
     }
 
     pub fn mul_scalar_int(&self, a: &Ciphertext, scalar: i64) -> Result<Ciphertext> {
+        self.check_depth_budget(a)?;
         let inner = self.inner.mul_scalar_int(a.raw(), scalar)?;
         Ok(Ciphertext::new(inner, a.len()))
     }
@@ -407,6 +442,7 @@ impl Context {
     /// context to have been built by [`Context::new_ckks_bootstrap`] and
     /// `key_gen` to have already run.
     pub fn bootstrap(&self, ct: &Ciphertext) -> Result<Ciphertext> {
+        self.check_depth_budget(ct)?;
         let inner = self.inner.bootstrap(ct.raw())?;
         Ok(Ciphertext::new(inner, ct.len()))
     }
@@ -427,14 +463,21 @@ impl Context {
     /// Also requires the context's CKKS `batch_size` to equal `n`: OpenFHE's
     /// `EvalRotate` cyclically shifts across the *full* packed slot count,
     /// not around `n`, so if `batch_size > n` the wraparound diagonals
-    /// above stop lining up with the rotated ciphertext and the result is
-    /// silently wrong (not an error) — pick a context sized exactly for
-    /// the matrix, or pad `matrix`/`x_ct` out to the context's batch size.
+    /// above stop lining up with the rotated ciphertext and the result would
+    /// be silently wrong, so any other size is rejected — pick a context
+    /// sized exactly for the matrix, or pad `matrix`/`x_ct` out to the
+    /// context's batch size.
     pub fn matvec(&self, matrix: &[Vec<f64>], x_ct: &Ciphertext) -> Result<Ciphertext> {
         let n = x_ct.len();
         if n == 0 || matrix.len() != n || matrix.iter().any(|row| row.len() != n) {
             return Err(HeipError::InvalidParameter(format!(
                 "matvec requires a non-empty square {n}x{n} matrix matching the {n}-slot input ciphertext"
+            )));
+        }
+        let batch_size = self.inner.batch_size();
+        if batch_size as usize != n {
+            return Err(HeipError::InvalidParameter(format!(
+                "matvec requires the context's batch size ({batch_size}) to equal the matrix size ({n})"
             )));
         }
         self.check_depth_budget(x_ct)?;
@@ -460,8 +503,9 @@ impl Context {
     }
 
     /// Remaining multiplicative depth before `ct` can no longer be
-    /// multiplied (with another ciphertext, or via `dot_product`)
-    /// without producing an undecryptable result.
+    /// multiplied (with another ciphertext, a scalar, or via `dot_product`)
+    /// without producing an undecryptable result. Bootstrapping needs a
+    /// remaining depth of 1 as well.
     pub fn remaining_depth(&self, ct: &Ciphertext) -> u32 {
         self.mult_depth().saturating_sub(ct.level())
     }
@@ -487,7 +531,7 @@ impl Context {
         Ok(ContextBundle {
             context: self.inner.serialize_context()?,
             public_key: self.inner.serialize_public_key()?,
-            secret_key: self.inner.serialize_secret_key()?,
+            secret_key: Zeroizing::new(self.inner.serialize_secret_key()?),
             eval_mult_key: self.inner.serialize_eval_mult_key()?,
             eval_rotation_keys: self.rotation_keys_or_empty()?,
             scheme: self.scheme(),
@@ -504,7 +548,7 @@ impl Context {
         Ok(ContextBundle {
             context: self.inner.serialize_context()?,
             public_key: self.inner.serialize_public_key()?,
-            secret_key: Vec::new(),
+            secret_key: Zeroizing::default(),
             eval_mult_key: self.inner.serialize_eval_mult_key()?,
             eval_rotation_keys: self.rotation_keys_or_empty()?,
             scheme: self.scheme(),
@@ -518,6 +562,10 @@ impl Context {
     /// rotation keys) is simply absent from the reconstructed context;
     /// operations that need it will return `Err` until it's loaded some
     /// other way.
+    ///
+    /// The bundle must come from a trusted source, because OpenFHE is not
+    /// built to read crafted data. If somebody else could have changed it on
+    /// the way, use [`ContextBundle::from_authenticated_bytes`] to get it.
     pub fn load(bundle: &ContextBundle) -> Result<Self> {
         let inner = ffi::deserialize_context_bundle(
             &bundle.context,

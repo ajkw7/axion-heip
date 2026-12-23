@@ -5,6 +5,7 @@
 //! (the executable), not just one or the other.
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use rand::RngCore;
 use sha2::{Digest, Sha256};
 
 use crate::manifest::PluginManifest;
@@ -17,6 +18,8 @@ pub enum SignatureError {
     Hex(String),
     #[error("missing signature or public key")]
     Missing,
+    #[error("signed with a key that is not trusted")]
+    UntrustedKey,
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -29,24 +32,26 @@ fn hex_decode(s: &str) -> Result<Vec<u8>, SignatureError> {
     if !s.len().is_multiple_of(2) {
         return Err(SignatureError::Hex("odd-length hex string".to_string()));
     }
+    // Also keeps the slicing below on character boundaries.
+    if !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(SignatureError::Hex("not a hexadecimal digit".to_string()));
+    }
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| SignatureError::Hex(e.to_string()))).collect()
 }
 
 /// The digest a signature actually covers: the manifest with its own
 /// signature fields blanked out (so signing doesn't depend on itself)
-/// concatenated with the real bytes of the plugin binary at
-/// `binary_path`.
-fn digest(manifest: &PluginManifest, binary_path: &str) -> Result<[u8; 32], SignatureError> {
+/// concatenated with the real bytes of the plugin binary.
+fn digest(manifest: &PluginManifest, binary_bytes: &[u8]) -> [u8; 32] {
     let mut unsigned = manifest.clone();
     unsigned.signature_hex = None;
     unsigned.public_key_hex = None;
     let manifest_bytes = serde_json::to_vec(&unsigned).expect("manifest is always serializable");
-    let binary_bytes = std::fs::read(binary_path)?;
 
     let mut hasher = Sha256::new();
     hasher.update(&manifest_bytes);
-    hasher.update(&binary_bytes);
-    Ok(hasher.finalize().into())
+    hasher.update(binary_bytes);
+    hasher.finalize().into()
 }
 
 pub struct KeyPair {
@@ -55,7 +60,9 @@ pub struct KeyPair {
 
 impl KeyPair {
     pub fn generate() -> Self {
-        Self { signing_key: SigningKey::generate(&mut rand::rngs::OsRng) }
+        let mut seed = [0u8; 32];
+        rand::rngs::OsRng.fill_bytes(&mut seed);
+        Self { signing_key: SigningKey::from_bytes(&seed) }
     }
 
     pub fn public_key_hex(&self) -> String {
@@ -65,7 +72,7 @@ impl KeyPair {
     /// Signs `manifest`'s content plus the real bytes at `binary_path`,
     /// writing the resulting signature/public-key hex into the manifest.
     pub fn sign(&self, manifest: &mut PluginManifest, binary_path: &str) -> Result<(), SignatureError> {
-        let msg = digest(manifest, binary_path)?;
+        let msg = digest(manifest, &std::fs::read(binary_path)?);
         let signature: Signature = self.signing_key.sign(&msg);
         manifest.signature_hex = Some(hex_encode(&signature.to_bytes()));
         manifest.public_key_hex = Some(self.public_key_hex());
@@ -75,8 +82,29 @@ impl KeyPair {
 
 /// Verifies `manifest`'s signature against the real bytes at
 /// `binary_path` — recomputes the digest independently rather than
-/// trusting anything the manifest claims about itself.
+/// trusting anything the manifest claims about itself. This says nothing
+/// about *who* signed: the key comes from the manifest too. To run a plugin,
+/// `host::invoke` uses [`verify_trusted`].
 pub fn verify(manifest: &PluginManifest, binary_path: &str) -> Result<(), SignatureError> {
+    verify_bytes(manifest, &std::fs::read(binary_path)?)
+}
+
+/// Verifies `manifest`'s signature over `binary_bytes`, and that it was made
+/// with one of `trusted_keys` (hex-encoded Ed25519 public keys). An empty list
+/// trusts nobody.
+pub fn verify_trusted(manifest: &PluginManifest, binary_bytes: &[u8], trusted_keys: &[String]) -> Result<(), SignatureError> {
+    let key = hex_decode(manifest.public_key_hex.as_ref().ok_or(SignatureError::Missing)?)?;
+    let mut trusted = false;
+    for trusted_key in trusted_keys {
+        trusted |= hex_decode(trusted_key)? == key;
+    }
+    if !trusted {
+        return Err(SignatureError::UntrustedKey);
+    }
+    verify_bytes(manifest, binary_bytes)
+}
+
+fn verify_bytes(manifest: &PluginManifest, binary_bytes: &[u8]) -> Result<(), SignatureError> {
     let sig_hex = manifest.signature_hex.as_ref().ok_or(SignatureError::Missing)?;
     let key_hex = manifest.public_key_hex.as_ref().ok_or(SignatureError::Missing)?;
 
@@ -87,7 +115,7 @@ pub fn verify(manifest: &PluginManifest, binary_path: &str) -> Result<(), Signat
 
     let verifying_key = VerifyingKey::from_bytes(&key_array).map_err(|_| SignatureError::InvalidSignature)?;
     let signature = Signature::from_bytes(&sig_array);
-    let msg = digest(manifest, binary_path)?;
+    let msg = digest(manifest, binary_bytes);
 
     verifying_key.verify(&msg, &signature).map_err(|_| SignatureError::InvalidSignature)
 }
@@ -145,6 +173,47 @@ mod tests {
         manifest.capabilities.push("network_access".to_string()); // escalate after signing
         assert!(verify(&manifest, &binary_path).is_err(), "signature must not verify after the manifest is altered");
         std::fs::remove_file(&binary_path).ok();
+    }
+
+    #[test]
+    fn only_trusted_keys_are_accepted() {
+        let binary_path = write_fake_binary("only_trusted_keys_are_accepted");
+        let (ours, theirs) = (KeyPair::generate(), KeyPair::generate());
+        let mut manifest = test_manifest();
+        ours.sign(&mut manifest, &binary_path).unwrap();
+        let binary = std::fs::read(&binary_path).unwrap();
+        std::fs::remove_file(&binary_path).ok();
+
+        let check = |manifest: &PluginManifest, keys: &[String]| verify_trusted(manifest, &binary, keys);
+        assert!(check(&manifest, &[theirs.public_key_hex(), ours.public_key_hex().to_uppercase()]).is_ok());
+        assert!(matches!(check(&manifest, &[theirs.public_key_hex()]), Err(SignatureError::UntrustedKey)));
+        assert!(matches!(check(&manifest, &[]), Err(SignatureError::UntrustedKey)));
+
+        // Naming a trusted key is not enough, the signature has to match it.
+        manifest.public_key_hex = Some(theirs.public_key_hex());
+        assert!(matches!(check(&manifest, &[theirs.public_key_hex()]), Err(SignatureError::InvalidSignature)));
+    }
+
+    #[test]
+    fn signatures_made_with_ed25519_dalek_2_stay_valid() {
+        let binary = b"plugin bytes";
+        let keys = KeyPair { signing_key: SigningKey::from_bytes(&[7; 32]) };
+        let mut manifest = test_manifest();
+        manifest.public_key_hex = Some("ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c".to_string());
+        manifest.signature_hex = Some(
+            "45e8b068fc94bcd82afbb23f06123abc33603a4de7b5088474147c6b2b57e227ef1579eeddf7b83c3ec04c45bbf23cd788a700cd7908dc6746b0eda41c889f05"
+                .to_string(),
+        );
+        assert_eq!(keys.public_key_hex(), manifest.public_key_hex.clone().unwrap());
+        assert_eq!(hex_encode(&keys.signing_key.sign(&digest(&manifest, binary)).to_bytes()), manifest.signature_hex.clone().unwrap());
+        verify_trusted(&manifest, binary, &[keys.public_key_hex()]).unwrap();
+    }
+
+    #[test]
+    fn malformed_hex_is_an_error_not_a_panic() {
+        for text in ["0", "zz", "+1", "a\u{e9}b"] {
+            assert!(matches!(hex_decode(text), Err(SignatureError::Hex(_))), "{text}");
+        }
     }
 
     #[test]

@@ -424,7 +424,7 @@ impl App {
     fn ppml_view(&self) -> Element<'_, Message> {
         column![
             section("Privacy-preserving ML"),
-            text("The server evaluates each model on the client's encrypted features and never sees the plaintext.").size(13),
+            text("The server evaluates each model on encrypted features. In this demo it also holds the secret key, so it can see the plaintext.").size(13),
             card(
                 "Linear regression",
                 "Encrypted dot product with plaintext weights plus bias.",

@@ -6,10 +6,12 @@
 //!
 //! WSL2 forwards `localhost` to services bound inside the WSL VM by
 //! default on this machine's Windows version, so `heip-server` (bound to
-//! `0.0.0.0:8787` in WSL) is reachable at `http://localhost:8787` from
+//! `127.0.0.1:8787` in WSL) is reachable at `http://localhost:8787` from
 //! this native Windows process without needing to look up WSL's
 //! per-boot-assigned IP the way the VcXsrv workaround did for X11.
-//! `HEIP_SERVER_URL` overrides this if that forwarding isn't active.
+//! `HEIP_SERVER_URL` overrides this if that forwarding isn't active,
+//! and `HEIP_SERVER_TOKEN` is sent as a bearer token when it is set. The
+//! token can also come from the OS keychain entry `HEIP_SERVER_TOKEN_KEY` names.
 
 use serde_json::{json, Value};
 
@@ -17,9 +19,19 @@ pub fn server_url() -> String {
     std::env::var("HEIP_SERVER_URL").unwrap_or_else(|_| "http://localhost:8787".to_string())
 }
 
+fn server_token() -> Result<Option<String>, String> {
+    let setting = |name| std::env::var(name).ok();
+    heip_secure::keychain::configured_secret(setting("HEIP_SERVER_TOKEN"), setting("HEIP_SERVER_TOKEN_KEY"))
+        .map_err(|e| format!("can't get the server token (see HEIP_SERVER_TOKEN_KEY): {e}"))
+}
+
 fn post(path: &str, body: Value) -> Result<Value, String> {
     let url = format!("{}{}", server_url(), path);
-    let resp = ureq::post(&url)
+    let mut request = ureq::post(&url);
+    if let Some(token) = server_token()? {
+        request = request.set("Authorization", &format!("Bearer {token}"));
+    }
+    let resp = request
         .send_json(body)
         .map_err(|e| describe_error(&url, e))?;
     resp.into_json()

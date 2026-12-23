@@ -58,7 +58,13 @@ pub fn analyze(params: &ContextParams) -> Vec<Finding> {
     match Context::new(params.clone()) {
         Ok(ctx) => {
             let est = ctx.estimate();
-            if est.security_bits < 128 {
+            if est.security_bits == 0 {
+                findings.push(f(
+                    Domain::Cryptographic,
+                    Severity::Critical,
+                    "security level is unknown: the ring_dim override disables OpenFHE's security check",
+                ));
+            } else if est.security_bits < 128 {
                 findings.push(f(
                     Domain::Cryptographic,
                     Severity::Critical,
@@ -106,13 +112,13 @@ pub fn analyze(params: &ContextParams) -> Vec<Finding> {
 
     findings.push(f(
         Domain::Implementation,
-        Severity::Critical,
-        "heip-server (crates/heip-server/src/main.rs) performs no authentication: any client that can reach the port can submit computation requests (heip-server's own doc comment: \"no persistence or auth — anyone who can reach the port can use it\")",
+        Severity::Warning,
+        "heip-server (crates/heip-server/src/main.rs) listens on loopback without authentication by default, so any local process can use it; other addresses require HEIP_SERVER_TOKEN, which is sent over plain HTTP — put TLS in front of it on an untrusted network",
     ));
     findings.push(f(
         Domain::Implementation,
         Severity::Info,
-        "no rate limiting exists in heip-server — a network-adjacent party could submit unbounded computation requests; this is a resource-exhaustion (DoS) surface, not a confidentiality one, since the server still never has the secret key",
+        "heip-server limits the size of each request but not how many are sent — a client that is allowed in can still keep it busy; this is a resource-exhaustion (DoS) surface, not a confidentiality one, since the server still never has the secret key",
     ));
     findings.push(f(
         Domain::Implementation,

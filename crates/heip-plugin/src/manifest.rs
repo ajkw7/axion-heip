@@ -25,8 +25,7 @@ pub struct PluginManifest {
     pub entry_point: String,
     /// Ed25519 signature (hex-encoded) over `sha256(canonical manifest
     /// bytes || entry_point binary bytes)` — see `crate::signature`.
-    /// `None` means unsigned; whether that's acceptable depends on the
-    /// host's `heip_secure::mode::SecurityMode`.
+    /// `None` means unsigned, which `crate::host::invoke` refuses to run.
     pub signature_hex: Option<String>,
     pub public_key_hex: Option<String>,
 }

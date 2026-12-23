@@ -8,6 +8,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  OPENFHE_VERSION: v1.6.2 # keep in step with scripts/setup.sh and scripts/setup-windows.sh
 
 jobs:
   linux-workspace:
@@ -26,13 +27,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/openfhe
-          key: openfhe-linux-x86_64-mb4-v1
+          key: openfhe-linux-x86_64-mb4-${{ env.OPENFHE_VERSION }}
 
       - name: Build and install OpenFHE from source
         if: steps.openfhe-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$HOME/src"
-          git clone --depth 1 https://github.com/openfheorg/openfhe-development.git "$HOME/src/openfhe-development"
+          git clone --depth 1 --branch "$OPENFHE_VERSION" https://github.com/openfheorg/openfhe-development.git "$HOME/src/openfhe-development"
           mkdir -p "$HOME/src/openfhe-development/build"
           cd "$HOME/src/openfhe-development/build"
           cmake .. \
@@ -76,3 +77,19 @@ jobs:
       - run: cargo clippy -p heip-gui --all-targets -- -D warnings
       - run: cargo test -p heip-gui
       - run: cargo build --release -p heip-gui
+
+  deny:
+    name: Cargo Deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  vet:
+    name: Cargo Vet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@cargo-vet
+      - run: cargo vet --locked

@@ -56,6 +56,7 @@ pub mod ffi {
         fn scheme_id(self: &HeContext) -> u8;
         fn ring_dimension(self: &HeContext) -> u32;
         fn mult_depth(self: &HeContext) -> u32;
+        fn batch_size(self: &HeContext) -> u32;
 
         fn encrypt_real(self: &HeContext, values: &[f64]) -> Result<UniquePtr<HeCiphertext>>;
         fn encrypt_int(self: &HeContext, values: &[i64]) -> Result<UniquePtr<HeCiphertext>>;

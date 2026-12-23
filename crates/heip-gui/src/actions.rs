@@ -297,14 +297,17 @@ pub fn run_benchmark(state: &Session, vector_a: &str, vector_b: &str) -> Value {
 fn ppml_result(section: &str, resp: Result<Value, String>) -> Value {
     match resp {
         Ok(r) => {
-            let mut lines = vec![format!("[ppml] {section}")];
+            let mut lines = vec![
+                format!("[ppml] {section}"),
+                "  demo: heip-server holds the secret key, encrypts the features and decrypts the result".to_string(),
+            ];
             if let Some(outputs) = r["outputs"].as_array() {
                 lines.push(format!(
-                    "  client encrypts features: {:.2?}",
+                    "  encrypt features: {:.2?}",
                     ms(&r["encrypt_ms"])
                 ));
                 lines.push(format!(
-                    "  server predicts (never sees plaintext features): {:.2?}",
+                    "  predict on encrypted features: {:.2?}",
                     ms(&r["predict_ms"])
                 ));
                 for (i, o) in outputs.iter().enumerate() {
@@ -318,11 +321,11 @@ fn ppml_result(section: &str, resp: Result<Value, String>) -> Value {
                 }
             } else {
                 lines.push(format!(
-                    "  client encrypts features: {:.2?}",
+                    "  encrypt features: {:.2?}",
                     ms(&r["encrypt_ms"])
                 ));
                 lines.push(format!(
-                    "  server predicts (never sees plaintext features): {:.2?}",
+                    "  predict on encrypted features: {:.2?}",
                     ms(&r["predict_ms"])
                 ));
                 lines.push(format!(
@@ -360,7 +363,7 @@ fn ms(v: &Value) -> std::time::Duration {
 
 pub fn run_ppml_linear() -> Value {
     ppml_result(
-        "encrypted linear regression: server predicts on client's encrypted features\u{2026}",
+        "encrypted linear regression: dot product of encrypted features and plaintext weights\u{2026}",
         backend::ppml_linear(),
     )
 }
@@ -407,5 +410,23 @@ pub fn run_pipeline(ops: &[String]) -> Value {
             json!({ "log_lines": lines })
         }
         Err(e) => err_result(format!("pipeline failed: {e}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ppml_results_say_that_the_server_sees_the_plaintext() {
+        for resp in [
+            json!({ "outputs": [{ "plaintext": 1.0 }] }),
+            json!({ "plaintext_prediction": 1.0 }),
+        ] {
+            let result = ppml_result("test", Ok(resp));
+            let log = result["log_lines"].to_string();
+            assert!(log.contains("heip-server holds the secret key"), "{log}");
+            assert!(!log.contains("never sees"), "{log}");
+        }
     }
 }

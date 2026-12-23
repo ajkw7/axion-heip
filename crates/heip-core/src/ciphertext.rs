@@ -1,5 +1,6 @@
 use heip_ffi::ffi;
 
+use crate::authenticated::{Content, DataKey, Reader, Writer};
 use crate::error::Result;
 
 /// A ciphertext produced by a [`crate::Context`].
@@ -51,8 +52,38 @@ impl Ciphertext {
     /// `length` is the logical vector length it was encrypted with —
     /// OpenFHE's wire format doesn't carry that, so the caller must
     /// supply it out of band (e.g. alongside the bytes over the wire).
+    ///
+    /// Damaged or incomplete data is an error. OpenFHE's format is not
+    /// hardened against deliberately crafted data, so it must still come from
+    /// a trusted source. If somebody else could have changed it on the way, use
+    /// [`Ciphertext::from_authenticated_bytes`].
     pub fn from_bytes(bytes: &[u8], length: usize) -> Result<Self> {
         let inner = ffi::deserialize_ciphertext(bytes)?;
         Ok(Self::new(inner, length))
+    }
+
+    /// Like [`Ciphertext::to_bytes`], with the vector length and a tag that
+    /// [`Ciphertext::from_authenticated_bytes`] checks.
+    ///
+    /// `purpose` says what the data is for, such as `"job 7, input 2"`. It
+    /// isn't stored, and the reader has to give the same one, so that data
+    /// can't be passed off as other data written with the same key.
+    pub fn to_authenticated_bytes(&self, key: &DataKey, purpose: &str) -> Result<Vec<u8>> {
+        let bytes = self.to_bytes()?;
+        let mut writer = Writer::new(8 + bytes.len());
+        writer.put(&(self.length as u64).to_le_bytes());
+        writer.put(&bytes);
+        Ok(std::mem::take(&mut *writer.finish(Content::Ciphertext, key, purpose)))
+    }
+
+    /// Reconstructs a ciphertext only if it was written with the same `key` and
+    /// `purpose` and hasn't been changed since. Otherwise the error is
+    /// [`crate::HeipError::NotAuthentic`], and OpenFHE never sees the data.
+    ///
+    /// An older ciphertext for the same purpose is accepted too.
+    pub fn from_authenticated_bytes(bytes: &[u8], key: &DataKey, purpose: &str) -> Result<Self> {
+        let mut reader = Reader::open(bytes, Content::Ciphertext, key, purpose)?;
+        let length = reader.take_size()?;
+        Self::from_bytes(reader.rest(), length)
     }
 }

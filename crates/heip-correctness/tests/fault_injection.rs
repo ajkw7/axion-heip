@@ -10,9 +10,9 @@
 //! `heip-ffi`'s `cxx` bridge turns into a clean `Result::Err` — that's
 //! what every other test in this file exercises), but cross-context
 //! ciphertext mixing isn't guaranteed to be one of the validated cases,
-//! and deliberately triggering possible undefined behavior would risk
-//! crashing this entire test binary rather than demonstrating anything
-//! useful. "Unavailable backend" and "interrupted computation" fault
+//! so `heip-ffi` rejects it itself (see
+//! `incomplete_or_foreign_ciphertexts_are_rejected` in `heip-core`).
+//! "Unavailable backend" and "interrupted computation" fault
 //! modes are covered elsewhere (`heip-compiler`'s backend abstraction,
 //! resource-management work) rather than here.
 

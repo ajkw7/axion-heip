@@ -48,6 +48,7 @@ public:
     uint8_t scheme_id() const;
     uint32_t ring_dimension() const;
     uint32_t mult_depth() const;
+    uint32_t batch_size() const;
 
     std::unique_ptr<HeCiphertext> encrypt_real(rust::Slice<const double> values) const;
     std::unique_ptr<HeCiphertext> encrypt_int(rust::Slice<const int64_t> values) const;
@@ -88,6 +89,9 @@ private:
     void require_rotation_keys() const;
     void require_automorphism_keys() const;
     void require_bootstrap() const;
+    void require_own(const HeCiphertext& ct) const;
+    std::unique_ptr<HeCiphertext> sum(lbcrypto::Ciphertext<lbcrypto::DCRTPoly> result, const HeCiphertext& a,
+                                      const HeCiphertext& b) const;
 
     lbcrypto::CryptoContext<lbcrypto::DCRTPoly> cc_;
     lbcrypto::KeyPair<lbcrypto::DCRTPoly> keys_;

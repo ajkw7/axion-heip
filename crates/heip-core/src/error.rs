@@ -8,6 +8,9 @@ pub enum HeipError {
     #[error("cryptographic operation failed: {0}")]
     Crypto(#[from] cxx::Exception),
 
+    #[error("the data was changed, or was not written with this key for this purpose")]
+    NotAuthentic,
+
     #[error("invalid parameter: {0}")]
     InvalidParameter(String),
 

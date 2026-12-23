@@ -14,6 +14,8 @@ use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
+use crate::mode::SecurityMode;
+
 #[derive(Debug, thiserror::Error)]
 pub enum KeystoreError {
     #[error("encryption failed")]
@@ -71,14 +73,15 @@ pub fn decrypt(blob: &EncryptedBlob, passphrase: &str) -> Result<Zeroizing<Vec<u
 
 /// Encrypts `value` (any `Serialize` type — e.g. a project's metadata,
 /// or serialized key material) as JSON, then AES-GCM, and writes the
-/// result to `path`. Pairs with [`load_encrypted_json`].
-pub fn save_encrypted_json<T: Serialize>(path: &str, value: &T, passphrase: &str) -> Result<(), KeystoreError> {
+/// result to `path`. Pairs with [`load_encrypted_json`]. In production mode
+/// it is an error if the file can't be restricted to its owner; the encrypted
+/// file has been written by then.
+pub fn save_encrypted_json<T: Serialize>(path: &str, value: &T, passphrase: &str, mode: SecurityMode) -> Result<(), KeystoreError> {
     let json = Zeroizing::new(serde_json::to_vec(value)?);
     let blob = encrypt(&json, passphrase)?;
     let bytes = serde_json::to_vec(&blob)?;
     std::fs::write(path, bytes)?;
-    crate::permissions::restrict_to_owner(path).ok(); // best-effort; see permissions.rs docs
-    Ok(())
+    Ok(crate::permissions::restrict_for(mode, path)?)
 }
 
 pub fn load_encrypted_json<T: for<'de> Deserialize<'de>>(path: &str, passphrase: &str) -> Result<T, KeystoreError> {
@@ -133,7 +136,8 @@ mod tests {
         let path = std::env::temp_dir().join("heip_secure_test_project.enc");
         let path_str = path.to_str().unwrap();
         let project = Project { name: "test".to_string(), value: 42 };
-        save_encrypted_json(path_str, &project, "pw").unwrap();
+        save_encrypted_json(path_str, &project, "pw", SecurityMode::Production).unwrap();
+        assert!(crate::permissions::is_restricted_to_owner(path_str).unwrap());
         let loaded: Project = load_encrypted_json(path_str, "pw").unwrap();
         assert_eq!(project, loaded);
         std::fs::remove_file(&path).ok();
