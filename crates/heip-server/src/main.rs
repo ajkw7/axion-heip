@@ -265,8 +265,11 @@ impl AppState {
     /// Has the context's worker carry out a request. If the worker is lost,
     /// so is everything it holds, and the client is told.
     fn ask_context(&mut self, id: u64, request: &Value, limit: Duration) -> Outcome {
-        let worker = &mut self.context(id)?.worker;
-        ask(worker, request, limit).unwrap_or_else(|stopped| {
+        let stored = self.context(id)?;
+        let result = ask(&mut stored.worker, request, limit);
+        // The calculation itself doesn't count as idle time.
+        stored.last_used.set(Instant::now());
+        result.unwrap_or_else(|stopped| {
             self.remove_context(id);
             self.lost.truncate(MAX_RECORDS - 1);
             self.lost.push_front(id);
@@ -1008,6 +1011,23 @@ mod tests {
 
         state.expire(Duration::ZERO);
         assert!(state.contexts.is_empty() && state.ciphertexts.is_empty());
+    }
+
+    #[test]
+    fn a_context_is_idle_only_from_the_end_of_a_calculation() {
+        let mut state = AppState::new();
+        let ctx = new_context(&mut state, json!({ "preset": "fast-demo" }));
+        let ct = encrypt_values(&mut state, ctx, json!([1.0]));
+        let begin = Instant::now();
+        state
+            .ask_context(ctx, &json!({ "do": "decrypt", "id": ct }), DEFAULT_TIMEOUT)
+            .unwrap();
+        let took = begin.elapsed();
+        let last_used = state.contexts[&ctx].last_used.get();
+        assert!(
+            last_used.duration_since(begin) > took / 2,
+            "idle since the start of the calculation"
+        );
     }
 
     #[test]

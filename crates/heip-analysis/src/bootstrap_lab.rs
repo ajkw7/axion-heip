@@ -78,7 +78,14 @@ pub fn run() -> Result<BootstrapLabReport> {
         .iter()
         .zip(&plain)
         .map(|(d, p)| (d - p).abs())
-        .fold(0.0, f64::max);
+        .fold(0.0, |max: f64, err| {
+            // `f64::max` would drop a NaN.
+            if max.is_nan() || err.is_nan() {
+                f64::NAN
+            } else {
+                max.max(err)
+            }
+        });
 
     let level_after_bootstrap = refreshed.level();
     let depth_restored = mult_depth.saturating_sub(level_after_bootstrap);

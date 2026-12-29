@@ -30,7 +30,7 @@ jobs:
     name: Build Linux Binaries
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install system and Tauri dependencies
         run: |
@@ -39,7 +39,7 @@ jobs:
 
       - name: Cache OpenFHE installation
         id: openfhe-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.local/openfhe
           key: openfhe-linux-x86_64-mb4-${{ env.OPENFHE_VERSION }}
@@ -69,8 +69,10 @@ jobs:
           echo "OPENFHE_ROOT=$HOME/.local/openfhe" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$HOME/.local/openfhe/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
 
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       - name: Build release binaries
         run: cargo build --release -p heip-server -p heip-grpc -p heip-gui -p heip-secure
@@ -82,7 +84,7 @@ jobs:
           cp README.md dist/pkg/
           tar -C dist/pkg -czf dist/axion-heip-${{ inputs.tag }}-x86_64-unknown-linux-gnu.tar.gz .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: axion-heip-linux
           path: dist/axion-heip-${{ inputs.tag }}-x86_64-unknown-linux-gnu.tar.gz
@@ -95,9 +97,11 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       - name: Build Windows GUI and command-line tools
         run: cargo build --release -p heip-gui -p heip-secure
@@ -129,7 +133,7 @@ jobs:
           Remove-Item -Recurse -Force release\gui
           Copy-Item installer\dist\Axion-Setup.exe "release\Axion-Setup-${{ inputs.tag }}.exe"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: axion-heip-windows
           path: release/*
@@ -145,15 +149,15 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: artifacts
           merge-multiple: true
 
       - name: Generate CycloneDX SBOM
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
           path: .
           format: cyclonedx-json
@@ -161,7 +165,7 @@ jobs:
           upload-artifact: false
 
       - name: Generate SPDX SBOM
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
           path: .
           format: spdx-json
@@ -173,7 +177,7 @@ jobs:
         run: find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' ! -name '*.sigstore.json' -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS.txt
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@v3
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
 
       - name: Sign release artifacts with Cosign (keyless)
         working-directory: artifacts
@@ -185,13 +189,13 @@ jobs:
           done
 
       - name: Attest SLSA build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: |
             artifacts/*
             !artifacts/*.sigstore.json
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ inputs.tag }}
           prerelease: ${{ inputs.prerelease }}

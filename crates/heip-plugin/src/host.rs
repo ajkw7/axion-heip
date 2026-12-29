@@ -9,7 +9,7 @@
 //! spawned for real, with the host asserting it survives and reports the
 //! failure cleanly).
 
-use std::io::{BufRead, BufReader, ErrorKind, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc;
@@ -17,6 +17,10 @@ use std::time::{Duration, Instant};
 
 use crate::manifest::PluginManifest;
 use crate::signature::{verify_trusted, SignatureError};
+
+/// The longest answer accepted from a plugin, in bytes. The limits on the
+/// plugin's own memory don't cover what the host stores of its output.
+pub const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub enum PluginError {
@@ -273,10 +277,24 @@ fn spawn(cmd: &mut Command) -> Result<Child, PluginError> {
     }
 }
 
+/// Reads one line of at most `max_bytes`, not counting the line break.
+fn read_response(from: impl Read, max_bytes: usize) -> std::io::Result<String> {
+    let mut line = Vec::new();
+    BufReader::new(from.take(max_bytes as u64 + 1)).read_until(b'\n', &mut line)?;
+    if line.len() > max_bytes && line.last() != Some(&b'\n') {
+        return Err(std::io::Error::new(
+            ErrorKind::InvalidData,
+            format!("the answer is longer than {max_bytes} bytes"),
+        ));
+    }
+    String::from_utf8(line).map_err(|e| std::io::Error::new(ErrorKind::InvalidData, e.utf8_error()))
+}
+
 /// Checks that `manifest` and its `entry_point` were signed with one of
 /// `trusted_keys` (hex-encoded Ed25519 public keys), then runs the plugin:
 /// writes `request_json` as one line to its stdin, and waits for one line back
-/// on stdout.
+/// on stdout, of at most [`MAX_RESPONSE_BYTES`]. What it writes to stderr is
+/// discarded.
 ///
 /// What runs is a private copy of exactly the bytes that were checked. The
 /// plugin therefore doesn't find its own directory next to its executable.
@@ -304,7 +322,8 @@ pub fn invoke(
     let mut cmd = Command::new(&copy.binary);
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        // Nobody reads it, and a plugin that filled a pipe would hang.
+        .stderr(Stdio::null());
     apply_resource_limits(&mut cmd, limits.cpu_seconds, limits.max_memory_bytes);
 
     let mut child = RunningPlugin(spawn(&mut cmd)?);
@@ -325,10 +344,7 @@ pub fn invoke(
     let stdout = child.0.stdout.take().expect("stdout was piped");
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let mut reader = BufReader::new(stdout);
-        let mut line = String::new();
-        let result = reader.read_line(&mut line).map(|_| line);
-        let _ = tx.send(result);
+        let _ = tx.send(read_response(stdout, MAX_RESPONSE_BYTES));
     });
 
     match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {

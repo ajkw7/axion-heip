@@ -61,7 +61,7 @@ fn solve_linear_system(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>
 /// Fits a degree-`degree` polynomial (returns `degree + 1` coefficients,
 /// lowest order first — same convention as `heip_ppml::poly`) to
 /// `target` sampled at `num_points` evenly-spaced points across
-/// `[range_low, range_high]`.
+/// `[range_low, range_high]`. None if `target` isn't finite at all of them.
 pub fn fit_polynomial(
     target: impl Fn(f64) -> f64,
     range_low: f64,
@@ -74,6 +74,9 @@ pub fn fit_polynomial(
         .map(|i| range_low + (range_high - range_low) * i as f64 / (num_points - 1) as f64)
         .collect();
     let ys: Vec<f64> = xs.iter().map(|&x| target(x)).collect();
+    if ys.iter().any(|y| !y.is_finite()) {
+        return None;
+    }
 
     let n_coeffs = degree as usize + 1;
     // Design matrix A (num_points x n_coeffs): A[i][j] = xs[i]^j
@@ -107,7 +110,7 @@ pub fn eval_polynomial(coeffs: &[f64], x: f64) -> f64 {
 
 /// Real measured max-absolute-error of `coeffs` against `target` over
 /// `range`, sampled at `num_points` — the honest check that a fit
-/// actually fits, not just an assumption.
+/// actually fits, not just an assumption. NaN if `target` is NaN at any of them.
 pub fn fit_error(
     coeffs: &[f64],
     target: impl Fn(f64) -> f64,
@@ -121,7 +124,14 @@ pub fn fit_error(
                 range_low + (range_high - range_low) * i as f64 / (num_points - 1).max(1) as f64;
             (eval_polynomial(coeffs, x) - target(x)).abs()
         })
-        .fold(0.0, f64::max)
+        .fold(0.0, |max: f64, err| {
+            // `f64::max` would drop a NaN.
+            if max.is_nan() || err.is_nan() {
+                f64::NAN
+            } else {
+                max.max(err)
+            }
+        })
 }
 
 #[cfg(test)]
@@ -137,6 +147,18 @@ mod tests {
         assert!((coeffs[0] - 1.0).abs() < 1e-6, "c0={}", coeffs[0]);
         assert!((coeffs[1] - 2.0).abs() < 1e-6, "c1={}", coeffs[1]);
         assert!((coeffs[2] - 1.0).abs() < 1e-6, "c2={}", coeffs[2]);
+    }
+
+    #[test]
+    fn a_target_that_is_undefined_in_the_range_has_no_fit() {
+        assert_eq!(fit_polynomial(f64::ln, -1.0, 1.0, 2, 30), None);
+        assert_eq!(fit_polynomial(|x| 1.0 / x, 0.0, 1.0, 2, 30), None);
+        // The undefined points come first, in the middle and last.
+        for undefined in [-1.0..-0.9, -0.1..0.1, 0.9..1.1] {
+            let target = |x: f64| if undefined.contains(&x) { f64::NAN } else { x };
+            let error = fit_error(&[0.0, 1.0], target, -1.0, 1.0, 200);
+            assert!(error.is_nan(), "{undefined:?}: {error}");
+        }
     }
 
     #[test]

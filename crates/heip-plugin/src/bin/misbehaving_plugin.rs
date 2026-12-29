@@ -3,7 +3,7 @@
 //! failures rather than just being asserted to. Reads one line of JSON
 //! from stdin (`{"action": "..."}`) and does exactly what's asked.
 
-use std::io::BufRead;
+use std::io::{BufRead, Write};
 
 fn main() {
     let mut line = String::new();
@@ -35,6 +35,15 @@ fn main() {
                 "{}",
                 serde_json::json!({ "result": "ok", "allocated_mb": chunks.len() * 4 })
             );
+        }
+        "noisy_stderr" => {
+            // More than a pipe holds.
+            eprintln!("{}", "x".repeat(1024 * 1024));
+            println!("{}", serde_json::json!({ "result": "ok" }));
+        }
+        "endless_line" => {
+            let mut stdout = std::io::stdout().lock();
+            while stdout.write_all(&[b'x'; 64 * 1024]).is_ok() {}
         }
         "where" => println!(
             "{}",

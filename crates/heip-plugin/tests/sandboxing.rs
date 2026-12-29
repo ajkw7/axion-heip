@@ -306,6 +306,38 @@ fn a_plugin_that_does_not_read_its_input_times_out() {
 }
 
 #[test]
+fn a_plugin_that_writes_much_to_stderr_still_answers() {
+    let response = invoke(
+        &test_manifest(),
+        &base_dir(),
+        r#"{"action":"noisy_stderr"}"#,
+        &ResourceLimits::default(),
+    )
+    .unwrap();
+    assert!(response.contains("\"result\":\"ok\""), "got: {response}");
+}
+
+#[test]
+fn an_endless_answer_is_refused() {
+    let limits = ResourceLimits {
+        wall_clock_timeout: Duration::from_secs(120),
+        cpu_seconds: 120,
+        ..ResourceLimits::default()
+    };
+    let result = invoke(
+        &test_manifest(),
+        &base_dir(),
+        r#"{"action":"endless_line"}"#,
+        &limits,
+    );
+    assert!(
+        matches!(&result, Err(PluginError::Io(e)) if e.contains("longer than")),
+        "expected the answer to be refused, got {:?}",
+        result.map(|answer| answer.len())
+    );
+}
+
+#[test]
 fn an_answer_counts_even_if_the_input_was_not_read_to_the_end() {
     let limits = ResourceLimits {
         wall_clock_timeout: Duration::from_secs(120),
